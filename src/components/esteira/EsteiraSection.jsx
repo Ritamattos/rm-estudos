@@ -15,6 +15,7 @@ import NovaOferta from './NovaOferta'
 import { Capa, AtivaBadge, TrocarCapa, BotaoTrocarCapa } from './Capa'
 import sql026 from '../../../supabase/migrations/026_esteira_capa.sql?raw'
 import OfertaDetalhe from './OfertaDetalhe'
+import PaginaSalva from './PaginaSalva'
 import s from './Esteira.module.css'
 
 const ler = (k, d) => { try { return sessionStorage.getItem(k) ?? d } catch { return d } }
@@ -197,6 +198,8 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
                             {ult && <span><Megaphone size={12} /> {ult.anuncios_ativos} anúncio{ult.anuncios_ativos === 1 ? '' : 's'} <Tendencia t={tendencia(vs)} /></span>}
                           </span>
                           {atraso && <span className={s.atraso}>Sem verificar há {atraso} dias</span>}
+                          {/* Opens the saved page without entering the offer. */}
+                          <PaginaSalva oferta={o} store={store} compacto />
                         </span>
                       </div>
                     )
@@ -213,7 +216,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
                         const atraso = semVerificar(o, vs, hoje)
                         return (
                           <tr key={o.id} onClick={() => abrir(o.id)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') abrir(o.id) }}>
-                            <td><strong>{o.nome}</strong>{atraso && <small className={s.atraso}>sem verificar há {atraso} dias</small>}</td>
+                            <td><strong>{o.nome}</strong>{atraso && <small className={s.atraso}>sem verificar há {atraso} dias</small>}<span className={s.tabelaPagina}><PaginaSalva oferta={o} store={store} compacto /></span></td>
                             <td>{nomeNicho(o.nicho_id)}</td>
                             <td><StatusChip status={o.status} /></td>
                             <td className={ordem === 'antiga' || f.tempo ? s.colDestaque : ''}><AtivaBadge oferta={o} /></td>

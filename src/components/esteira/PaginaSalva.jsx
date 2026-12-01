@@ -8,7 +8,8 @@ import VisualizarPagina from './VisualizarPagina'
 import { Ampliar } from './shared'
 import s from './Esteira.module.css'
 
-export default function PaginaSalva({ oferta, store }) {
+// compacto: smaller button for the list card / table row.
+export default function PaginaSalva({ oferta, store, compacto = false }) {
   const [visor, setVisor] = useState(null) // { arq, html }
   const [ampliar, setAmpliar] = useState(null) // [arq]
   const [msg, setMsg] = useState(null)
@@ -43,9 +44,10 @@ export default function PaginaSalva({ oferta, store }) {
   }
 
   return (
-    <>
-      <button type="button" className={s.btnPaginaSalva} onClick={abrir} disabled={ocupado} title={`Abrir ${arq.nome}`}>
-        <FileSearch size={15} /> {ocupado ? 'Abrindo…' : 'Ver página salva'}
+    // Clicks (also inside the viewer, which is a portal) must not open the offer card.
+    <span className={s.paginaSalvaWrap} onClick={e => e.stopPropagation()}>
+      <button type="button" className={`${s.btnPaginaSalva} ${compacto ? s.btnPaginaSalvaCompacto : ''}`} onClick={abrir} disabled={ocupado} title={`Abrir ${arq.nome}`}>
+        <FileSearch size={compacto ? 13 : 15} /> {ocupado ? 'Abrindo…' : 'Ver página salva'}
         <small>{ehHtml(arq) ? '.html' : ehPdf(arq) ? 'PDF' : 'print'}</small>
       </button>
       {msg && <span className={s.erro}>{msg}</span>}
@@ -54,6 +56,6 @@ export default function PaginaSalva({ oferta, store }) {
           onBaixar={async () => salvarBlob(await store.baixarArquivo(visor.arq), visor.arq.nome)} onNovaAba={novaAba} />
       )}
       {ampliar && <Ampliar itens={ampliar} indice={0} onMudar={() => {}} onClose={() => setAmpliar(null)} />}
-    </>
+    </span>
   )
 }

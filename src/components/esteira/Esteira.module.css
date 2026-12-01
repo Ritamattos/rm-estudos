@@ -416,3 +416,10 @@
 .btnPaginaSalva:disabled { opacity: 0.6; cursor: default; }
 :global([data-theme="light"]) .btnPaginaSalva { color: var(--accent-strong); }
 :global([data-theme="light"]) .btnPaginaSalva:hover:not(:disabled) { color: #fff; }
+
+/* "Ver página salva" também no cartão e na tabela */
+.paginaSalvaWrap { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.btnPaginaSalvaCompacto { padding: 5px 10px; font-size: 12px; gap: 5px; align-self: flex-start; }
+.btnPaginaSalvaCompacto small { font-size: 10px; }
+.cardCorpo .paginaSalvaWrap { margin-top: 2px; }
+.tabelaPagina { display: block; margin-top: 4px; }

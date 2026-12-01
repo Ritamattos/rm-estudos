@@ -402,3 +402,17 @@
 @media (max-width: 768px), (hover: none) {
   .trocarCapa { opacity: 1; }
 }
+
+/* "Ver página salva" (abaixo de "Página de vendas", no topo da oferta) */
+.detPaginaSalva { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.btnPaginaSalva {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; border-radius: var(--radius);
+  background: var(--accent-dim2); color: var(--accent-light);
+  border: 1px solid var(--accent); font-size: 13px; font-weight: 700; font-family: var(--font-display);
+}
+.btnPaginaSalva small { font-size: 10.5px; font-weight: 600; opacity: 0.8; padding: 1px 6px; border-radius: 999px; background: var(--bg3); color: var(--text2); }
+.btnPaginaSalva:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.btnPaginaSalva:disabled { opacity: 0.6; cursor: default; }
+:global([data-theme="light"]) .btnPaginaSalva { color: var(--accent-strong); }
+:global([data-theme="light"]) .btnPaginaSalva:hover:not(:disabled) { color: #fff; }

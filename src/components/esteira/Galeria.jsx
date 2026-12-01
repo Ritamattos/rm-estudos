@@ -6,6 +6,7 @@ import { AVISO_BYTES, MAX_BYTES, tamanhoTxt, linkCompleto } from '../../lib/este
 import { useColarPrint, SoltarArquivos, Ampliar, LinkAbrir } from './shared'
 import { ehHtml, ehPdf, lerHtml, paginaSegura, salvarBlob, mostrarNaAba, telaPequena, PESADO_CELULAR } from '../../lib/esteiraArquivos'
 import VisualizarPagina from './VisualizarPagina'
+import { capaVisivel } from '../../lib/esteiraCapa'
 import s from './Esteira.module.css'
 
 const ehImagem = a => (a.mime || '').startsWith('image/') || /\.(png|jpe?g|webp|gif|avif)$/i.test(a.url)
@@ -40,19 +41,16 @@ export default function Galeria({ oferta, store, categoria }) {
       lista = lista.filter(f => f.size <= AVISO_BYTES)
     }
     const erros = grandes.map(f => `${f.name}: acima do limite de ${tamanhoTxt(MAX_BYTES)}`)
-    let temCapa = !!oferta.capa_url
+    let temCapa = capaVisivel(oferta)
     for (let i = 0; i < lista.length; i++) {
       setEnviando(`${i + 1} de ${lista.length}`)
       const r = await store.uploadArquivo(oferta.id, lista[i], categoria)
       if (r.error) erros.push(`${lista[i].name}: não enviou (${r.error.message || 'erro'})`)
-      else if (categoria === 'arquivo' && ehHtml(r.data)) {
-        // Saved page (SingleFile): automatic cover from it (a manual one is kept).
-        const c = await store.gerarCapaAuto(oferta.id, { html: lista[i], so: 'html' })
-        if (c?.data) { temCapa = true; erros.push('Capa gerada a partir da página salva.') }
-      } else if (categoria === 'arquivo' && !temCapa && ehImagem(r.data)) {
+      else if (categoria === 'arquivo' && !temCapa && ehImagem(r.data)) {
+        // No cover yet: the print you uploaded becomes it (your own image;
+        // nothing is pulled from inside a .html page).
         temCapa = true
-        // No cover yet: the first print becomes an automatic one.
-        await store.salvarCapa(oferta.id, lista[i], 'auto_html')
+        await store.salvarCapa(oferta.id, lista[i], 'manual')
       }
     }
     setEnviando(null)

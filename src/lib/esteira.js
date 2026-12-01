@@ -136,7 +136,9 @@ export function ativaInfo(oferta, hoje = hojeSP()) {
   const fim = dataDe(oferta.parou_em) || hoje
   const meses = fim < ini ? 0 : mesesEntre(ini, fim)
   const dias = Math.max(0, diffDays(ini, fim))
-  const dur = meses >= 1 ? `${meses} ${meses === 1 ? 'mês' : 'meses'}` : `${dias} ${dias === 1 ? 'dia' : 'dias'}`
+  // Always shows the number of days; from 1 month on, months first.
+  const diasTxt = `${dias} ${dias === 1 ? 'dia' : 'dias'}`
+  const dur = meses >= 1 ? `${meses} ${meses === 1 ? 'mês' : 'meses'} · ${diasTxt}` : diasTxt
   const texto = parada ? `rodou por ${dur}` : meses < 1 && dias === 0 ? 'ativa desde hoje' : `ativa há ${dur}`
   const nivel = parada ? 'parada' : meses < 1 ? 'n1' : meses < 3 ? 'n2' : meses < 6 ? 'n3' : 'n4'
   return { texto, nivel, meses, dias, parada }

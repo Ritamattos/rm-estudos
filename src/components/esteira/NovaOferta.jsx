@@ -47,11 +47,10 @@ export default function NovaOferta({ store, nichoPadrao, onClose, onCriada, onDu
     if (res.duplicada) { setSalvando(false); onDuplicada(res.duplicada); return }
     if (res.error) { setSalvando(false); return setErro('Não foi possível salvar. Confira se a migration 025 foi rodada.') }
     // The first pasted print is the cover (your choice → manual); without a
-    // print, the cover comes from the link preview in the background (the
-    // offer opens right away, it doesn't wait for it).
+    // print, the card shows the default cover of the niche (nothing is
+    // pulled from the competitor page).
     for (const p of prints) await store.uploadArquivo(res.data.id, p.file, 'arquivo')
     if (prints.length) await store.salvarCapa(res.data.id, prints[0].file, 'manual')
-    else store.gerarCapaAuto(res.data.id, { so: 'link' })
     setSalvando(false)
     onCriada(res.data.id)
   }

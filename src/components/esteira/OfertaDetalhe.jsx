@@ -1,20 +1,20 @@
 // Detail of one competitor offer, in tabs. Fields save when you leave them.
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { ArrowLeft, Trash2, Plus, X, Archive, History, Info } from 'lucide-react'
 import {
   STATUS, TIPOS_PAGINA, MOEDAS, ETAPAS_FUNIL, ETAPA_LABEL,
   linkBibliotecaAnuncios, linkSalvarArquivo, linkCopiasArquivo, dataBR, normalizarLink,
 } from '../../lib/esteira'
 import { parseNum, numToInput } from '../criativos/shared'
+import { hojeSP } from '../../lib/periodo'
 import { StatusChip, Estrelas, LinkAbrir } from './shared'
 import Anotacoes from './Anotacoes'
 import Galeria from './Galeria'
 import Evolucao from './Evolucao'
 import { Capa, AtivaBadge, TrocarCapa, BotaoTrocarCapa } from './Capa'
+import PaginaSalva from './PaginaSalva'
 import s from './Esteira.module.css'
 
-// Offers that already had one automatic-cover try in this session.
-const TENTOU_CAPA = new Set()
 
 const ABAS = [
   { id: 'resumo', label: 'Resumo' },
@@ -51,20 +51,66 @@ function CampoLink({ label, valor, onSalvar, placeholder }) {
 }
 
 // "Ativa desde": month+year or full date, saved as local text.
-function DataFlex({ label, valor, onSalvar }) {
-  const completa = /^\d{4}-\d{2}-\d{2}$/.test(valor || '')
-  const [modo, setModo] = useState(completa ? 'dia' : 'mes')
+// A date the field can save: complete, with a real year (while you type the
+// year the browser reports partial values like 0002, 0020, 0202).
+const DATA_OK = { dia: /^(19[9]\d|20\d\d)-\d{2}-\d{2}$/, mes: /^(19[9]\d|20\d\d)-\d{2}$/ }
+
+// Full date (day/month/year) by default; "Mês/ano" stays as an option.
+// Typing is kept locally and only saved when the date is complete and valid
+// (or when the field is cleared), so typing the year no longer wipes it.
+function DataFlex({ label, valor, onSalvar, max }) {
+  const [modo, setModo] = useState(/^\d{4}-\d{2}$/.test(valor || '') ? 'mes' : 'dia')
+  const [v, setV] = useState(valor || '')
+  const focado = useRef(false)
+  // Follow the saved value (another field/device) unless you're typing.
+  useEffect(() => { if (!focado.current) setV(valor || '') }, [valor])
+
+  const valorDoModo = modo === 'mes' ? (v || '').slice(0, 7) : (/^\d{4}-\d{2}$/.test(v) ? `${v}-01` : v)
+  function mudar(novo) {
+    setV(novo)
+    if (DATA_OK[modo].test(novo) && novo !== valor) onSalvar(novo)
+  }
+  // Uses what the field really shows: the browser doesn't always report every
+  // keystroke of the year. Half-typed ("0020", or incomplete = badInput) goes
+  // back to the saved date; a field emptied on purpose clears it.
+  function sair(e) {
+    focado.current = false
+    const el = e.target
+    const atual = el.value
+    if (atual === '' && !el.validity?.badInput) { if (valor) onSalvar(''); setV(''); return }
+    if (el.validity?.badInput || !DATA_OK[modo].test(atual)) {
+      const salvo = modo === 'mes' ? (valor || '').slice(0, 7) : (/^\d{4}-\d{2}$/.test(valor || '') ? `${valor}-01` : valor || '')
+      el.value = salvo
+      setV(valor || '')
+      return
+    }
+    if (atual !== valor) onSalvar(atual)
+  }
+  function trocarModo(m) {
+    setModo(m)
+    // Month → full date keeps the day 01; full date → month keeps month/year.
+    if (valor) onSalvar(m === 'mes' ? valor.slice(0, 7) : /^\d{4}-\d{2}$/.test(valor) ? `${valor}-01` : valor)
+  }
+
   return (
     <div className={s.campo}>
       <span>{label}</span>
       <span className={s.dataFlex}>
-        {modo === 'mes'
-          ? <input type="month" value={(valor || '').slice(0, 7)} onChange={e => onSalvar(e.target.value)} />
-          : <input type="date" value={completa ? valor : ''} onChange={e => onSalvar(e.target.value)} />}
-        <select value={modo} onChange={e => setModo(e.target.value)} aria-label="Precisão da data">
-          <option value="mes">Mês/ano</option><option value="dia">Data completa</option>
+        <input
+          type={modo === 'mes' ? 'month' : 'date'}
+          value={valorDoModo}
+          max={max ? (modo === 'mes' ? max.slice(0, 7) : max) : undefined}
+          min={modo === 'mes' ? '1990-01' : '1990-01-01'}
+          placeholder={modo === 'mes' ? 'AAAA-MM' : 'dd/mm/aaaa'}
+          onFocus={() => { focado.current = true }}
+          onChange={e => mudar(e.target.value)}
+          onBlur={sair}
+          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        />
+        <select value={modo} onChange={e => trocarModo(e.target.value)} aria-label="Precisão da data">
+          <option value="dia">Data completa</option><option value="mes">Só mês/ano</option>
         </select>
-        {valor && <button type="button" className={s.iconBtn} onClick={() => onSalvar('')} aria-label="Limpar data" title="Limpar"><X size={14} /></button>}
+        {valor && <button type="button" className={s.iconBtn} onClick={() => { setV(''); onSalvar('') }} aria-label="Limpar data" title="Limpar"><X size={14} /></button>}
       </span>
     </div>
   )
@@ -113,33 +159,14 @@ export default function OfertaDetalhe({ oferta, store, verifs, aviso, onFecharAv
   const [aba, setAba] = useState('resumo')
   const [erro, setErro] = useState(null)
   const [trocarCapa, setTrocarCapa] = useState(false)
-  const [capaMsg, setCapaMsg] = useState(null)
   const o = oferta
   const nomeNicho = store.nichos.find(n => n.id === o.nicho_id)?.nome
-
-  async function capaAuto(opts, motivo) {
-    setCapaMsg('Gerando capa…')
-    const r = await store.gerarCapaAuto(o.id, opts)
-    setCapaMsg(r?.data ? `Capa gerada ${motivo}.` : r?.erro ? `Capa automática não gerada: ${r.erro}. Use “Trocar capa”.` : null)
-    if (r?.data) setTimeout(() => setCapaMsg(null), 3000)
-  }
-
-  // Offer without a cover: one try per session when it's opened (never in bulk).
-  useEffect(() => {
-    if (o.capa_url || store.semTabelas || TENTOU_CAPA.has(o.id)) return
-    TENTOU_CAPA.add(o.id)
-    capaAuto({}, 'automaticamente')
-  }, [o.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function salvar(patch) {
     const res = await store.updateOferta(o.id, patch)
     if (res?.duplicada) setErro(`Esse link já é de outra oferta: “${res.duplicada.nome}”.`)
     else if (res?.error) setErro('Não foi possível salvar. Verifique a conexão.')
-    else {
-      setErro(null)
-      // New link: cover from its preview image (a manual cover is kept).
-      if ('link_vendas' in patch) capaAuto({ so: 'link' }, 'pelo link')
-    }
+    else setErro(null)
   }
   async function excluir() {
     if (!confirm(`Excluir a oferta "${o.nome}" com todos os arquivos, criativos e verificações?`)) return
@@ -170,7 +197,8 @@ export default function OfertaDetalhe({ oferta, store, verifs, aviso, onFecharAv
             <LinkAbrir url={o.link_vendas}>Página de vendas</LinkAbrir>
             <button type="button" className={s.btnLink} onClick={() => setTrocarCapa(true)}>Trocar capa</button>
           </span>
-          {capaMsg && <span className={s.muted} aria-live="polite">{capaMsg}</span>}
+          {/* Below "Página de vendas": opens the file you pasted in Arquivos. */}
+          <span className={s.detPaginaSalva}><PaginaSalva oferta={o} store={store} /></span>
         </div>
         <button type="button" className={`${s.iconBtn} ${s.iconPerigo}`} onClick={excluir} title="Excluir oferta" aria-label="Excluir oferta"><Trash2 size={16} /></button>
       </div>
@@ -219,8 +247,8 @@ export default function OfertaDetalhe({ oferta, store, verifs, aviso, onFecharAv
           <section className={s.painel}>
             <h3 className={s.painelTitulo}>Tempo ativa</h3>
             <div className={s.formGrid}>
-              <DataFlex label="Ativa desde" valor={o.ativa_desde} onSalvar={v => salvar({ ativa_desde: v })} />
-              <DataFlex label="Parou em · opcional" valor={o.parou_em} onSalvar={v => salvar({ parou_em: v })} />
+              <DataFlex label="Ativa desde" valor={o.ativa_desde} max={hojeSP()} onSalvar={v => salvar({ ativa_desde: v })} />
+              <DataFlex label="Parou em · opcional" valor={o.parou_em} max={hojeSP()} onSalvar={v => salvar({ parou_em: v })} />
             </div>
             <p className={s.destaqueTempo}>{o.ativa_desde ? <AtivaBadge oferta={o} grande /> : 'Informe “Ativa desde” para ver há quanto tempo está no ar.'}{o.parou_em ? <span className={s.muted}> parou em {dataBR(o.parou_em)}</span> : ''}</p>
           </section>

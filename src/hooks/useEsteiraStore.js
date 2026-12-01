@@ -4,8 +4,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { NICHOS_PADRAO, normalizarLink, linkCompleto } from '../lib/esteira'
-import { miniatura, capaDoHtml, capaRemota } from '../lib/esteiraCapa'
-import { lerHtml, ehHtml } from '../lib/esteiraArquivos'
+import { miniatura } from '../lib/esteiraCapa'
 
 const BUCKET = 'rm-files'
 const porData = list => [...list].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
@@ -193,11 +192,9 @@ export function useEsteiraStore(user) {
   }, [])
 
   // ── Capa ──────────────────────────────────────────────────────────────────
-  // cover_source: manual (your choice, never replaced automatically) ·
-  // auto_html (from the saved .html) · auto_link (og:image of the link).
-  const arquivosRef = useRef([])
+  // Only covers you choose (cover_source "manual"). Nothing is pulled from the
+  // competitor page automatically.
   useEffect(() => { ofertasRef.current = ofertas }, [ofertas])
-  useEffect(() => { arquivosRef.current = arquivos }, [arquivos])
   const atual = id => ofertasRef.current.find(o => o.id === id)
 
   const salvarCapa = useCallback(async (id, blob, source) => {
@@ -228,38 +225,6 @@ export function useEsteiraStore(user) {
     return { data }
   }, [semCapa])
 
-  // Automatic cover. { html } = a .html File/Blob just uploaded; without it,
-  // the newest .html of the offer, else the sales-page link (one call to
-  // fetch-page-cover). Never replaces a manual cover unless `forcar`.
-  // Returns { data } | { pulou } | { erro } and never throws.
-  const gerarCapaAuto = useCallback(async (id, { html, forcar = false, so } = {}) => {
-    try {
-      const o = atual(id)
-      if (!o) return { erro: 'oferta não encontrada' }
-      const manual = o.cover_source === 'manual' || (semCapa && o.capa_url)
-      if (manual && !forcar) return { pulou: 'capa manual' }
-      let arquivoHtml = html
-      if (!arquivoHtml && so !== 'link') {
-        const arq = arquivosRef.current.find(a => a.oferta_id === id && a.path && ehHtml(a))
-        if (arq) arquivoHtml = await baixarArquivo(arq)
-      }
-      if (arquivoHtml) {
-        const achada = await capaDoHtml(await lerHtml(arquivoHtml))
-        if (achada) {
-          const blob = achada.blob || await capaRemota({ imageUrl: achada.imageUrl })
-          return await salvarCapa(id, blob, 'auto_html')
-        }
-        if (so === 'html') return { erro: 'o .html não tem imagem de capa' }
-      }
-      // From the link: an html-based cover is more faithful, keep it.
-      if (o.cover_source === 'auto_html' && !forcar) return { pulou: 'capa do .html' }
-      if (!o.link_vendas) return { erro: 'sem link' }
-      return await salvarCapa(id, await capaRemota({ url: o.link_vendas }), 'auto_link')
-    } catch (e) {
-      return { erro: e?.message || String(e) }
-    }
-  }, [salvarCapa, semCapa, baixarArquivo])
-
   // "Usar como capa" on any image of Arquivos or Criativos (manual).
   const capaDeArquivo = useCallback(async (id, arq) => {
     try { return await salvarCapa(id, await baixarArquivo(arq), 'manual') } catch (e) { return { erro: e?.message || String(e) } }
@@ -287,6 +252,6 @@ export function useEsteiraStore(user) {
     ofertaPorLink, addOferta, updateOferta, deleteOferta,
     uploadArquivo, addLinkCriativo, updateArquivo, deleteArquivo, baixarArquivo,
     addVerificacao, deleteVerificacao,
-    salvarCapa, removerCapa, gerarCapaAuto, capaDeArquivo,
+    salvarCapa, removerCapa, capaDeArquivo,
   }
 }

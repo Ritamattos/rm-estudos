@@ -154,7 +154,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
 
             <div className={s.conteudo}>
               {store.semTabelas && <AvisoMigracao />}
-              {!store.semTabelas && store.semCapa && <AvisoMigracao numero="026" sql={sql026} texto="Sem ela a capa automática funciona, mas não dá para saber se a capa foi escolhida por você ou gerada sozinha." />}
+              {!store.semTabelas && store.semCapa && <AvisoMigracao numero="026" sql={sql026} texto="Sem ela a capa escolhida por você ainda funciona, mas fica sem o registro de origem." />}
 
               <div className={s.filtros}>
                 <label className={s.busca}><Search size={15} /><input value={f.busca} onChange={e => setF(p => ({ ...p, busca: e.target.value }))} placeholder="Buscar por nome ou link" aria-label="Buscar" /></label>

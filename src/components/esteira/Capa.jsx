@@ -1,10 +1,10 @@
 // Cover of an offer (thumbnail, or the default cover in the niche color),
 // the "ativa há X" badge and the "Trocar capa" dialog.
 import { useState, useEffect } from 'react'
-import { Clock, Flame, Star, ImagePlus, Wand2, Trash2, Check } from 'lucide-react'
+import { Clock, Flame, Star, ImagePlus, Trash2, Check } from 'lucide-react'
 import Modal from '../Modal'
 import { ativaInfo } from '../../lib/esteira'
-import { corDoNicho, iniciais } from '../../lib/esteiraCapa'
+import { corDoNicho, iniciais, capaVisivel } from '../../lib/esteiraCapa'
 import { ehImagem } from '../../lib/esteiraArquivos'
 import { useColarPrint, SoltarArquivos } from './shared'
 import s from './Esteira.module.css'
@@ -27,7 +27,7 @@ export function AtivaBadge({ oferta, grande = false }) {
 export function Capa({ oferta, nicho, pequena = false }) {
   const [falhou, setFalhou] = useState(false)
   useEffect(() => { setFalhou(false) }, [oferta.capa_url])
-  if (oferta.capa_url && !falhou) return <img src={oferta.capa_url} alt="" loading="lazy" onError={() => setFalhou(true)} />
+  if (capaVisivel(oferta) && !falhou) return <img src={oferta.capa_url} alt="" loading="lazy" onError={() => setFalhou(true)} />
   const h = corDoNicho(nicho || 'Outro')
   return (
     <span className={s.capaPadrao} style={{ '--h': h }} aria-hidden="true">
@@ -38,7 +38,6 @@ export function Capa({ oferta, nicho, pequena = false }) {
   )
 }
 
-const ORIGEM = { manual: 'escolhida por você', auto_html: 'automática, do .html da página', auto_link: 'automática, do link da página' }
 
 export function TrocarCapa({ oferta, store, onClose }) {
   const [msg, setMsg] = useState(null)
@@ -47,7 +46,7 @@ export function TrocarCapa({ oferta, store, onClose }) {
   const atual = store.ofertas.find(o => o.id === oferta.id) || oferta
 
   async function rodar(fn, ok) {
-    setOcupado(true); setMsg('Gerando a capa…')
+    setOcupado(true); setMsg('Salvando a capa…')
     const r = await fn()
     setOcupado(false)
     if (r?.erro) setMsg(`Não deu: ${r.erro}.`)
@@ -64,8 +63,8 @@ export function TrocarCapa({ oferta, store, onClose }) {
     <Modal title="Trocar capa" onClose={onClose} noFooter>
       <div className={s.formCol}>
         <p className={s.muted}>
-          Capa atual: {atual.capa_url ? (ORIGEM[atual.cover_source] || 'escolhida por você') : 'padrão do nicho (sem imagem)'}.
-          A capa que você escolhe aqui tem prioridade e não é trocada quando o link muda.
+          Capa atual: {capaVisivel(atual) ? 'escolhida por você' : 'padrão do nicho (sem imagem)'}.
+          A capa é sempre escolhida por você: o app não puxa imagens da página do concorrente.
         </p>
         <SoltarArquivos onFiles={usarArquivo} multiple={false}>Cole uma imagem com Ctrl+V, arraste ou toque para escolher</SoltarArquivos>
         {imagens.length > 0 && (
@@ -81,16 +80,12 @@ export function TrocarCapa({ oferta, store, onClose }) {
           </>
         )}
         <div className={s.linha}>
-          <button type="button" className={s.btnSm} disabled={ocupado} onClick={() => rodar(() => store.gerarCapaAuto(oferta.id, { forcar: true }), 'Capa automática gerada.')}>
-            <Wand2 size={13} /> Gerar automaticamente
-          </button>
-          {atual.capa_url && (
+          {capaVisivel(atual) && (
             <button type="button" className={s.btnSm} disabled={ocupado} onClick={() => rodar(() => store.removerCapa(oferta.id), 'Capa removida: voltou a capa padrão.')}>
               <Trash2 size={13} /> Remover capa
             </button>
           )}
         </div>
-        <p className={s.muted}>“Gerar automaticamente” usa o .html salvo em Arquivos (og:image ou a primeira imagem grande) e, se não houver, a imagem de pré-visualização do link.</p>
         {msg && <p className={s.muted} aria-live="polite">{msg.startsWith('Capa') ? <Check size={13} /> : null} {msg}</p>}
       </div>
     </Modal>

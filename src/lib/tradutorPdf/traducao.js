@@ -53,14 +53,49 @@ export async function disponibilidadeChrome(origem, destino) {
   try { return await self.Translator.availability({ sourceLanguage: origem, targetLanguage: destino }) } catch { return 'unavailable' }
 }
 
+// Chrome only lets a page download a translation model right after a click
+// (a few seconds of "user activation"). Long PDFs take longer than that to
+// read, so: the translator is created as early as possible (on the click,
+// when the source language is known), kept for the session, and when Chrome
+// still refuses, the error has code 'GESTO' so the screen can ask for one
+// more click instead of showing Chrome's English message.
+export class ErroGesto extends Error {
+  constructor() { super('O Chrome precisa de um clique seu para baixar o modelo de tradução.'); this.code = 'GESTO' }
+}
+const tradutores = new Map() // "origem>destino" → Promise<Translator>
+let ouvinteDownload = null
+
+export function prepararTradutorChrome(origem, destino, onDownload) {
+  if (onDownload) ouvinteDownload = onDownload
+  const chave = `${origem}>${destino}`
+  if (!tradutores.has(chave)) {
+    const p = (async () => {
+      const disp = await disponibilidadeChrome(origem, destino)
+      if (disp === 'sem-api') throw new Error('Este navegador não tem o tradutor do Chrome. Use o Chrome atualizado no computador, ou a opção Gemini.')
+      if (disp === 'unavailable') throw new Error(`O Chrome não traduz de ${IDIOMA[origem]?.nome} para ${IDIOMA[destino]?.nome}. Tente a opção Gemini.`)
+      try {
+        return await self.Translator.create({
+          sourceLanguage: origem, targetLanguage: destino,
+          monitor(m) { m.addEventListener('downloadprogress', e => ouvinteDownload?.(e.loaded)) },
+        })
+      } catch (e) {
+        if (e?.name === 'NotAllowedError' || /user gesture|user activation/i.test(e?.message || '')) throw new ErroGesto()
+        throw new Error(`O tradutor do Chrome falhou: ${e?.message || e}`)
+      }
+    })()
+    tradutores.set(chave, p)
+    p.catch(() => tradutores.delete(chave)) // a failed try can be retried
+  }
+  return tradutores.get(chave)
+}
+
 async function tradutorChrome(origem, destino, onDownload) {
-  const disp = await disponibilidadeChrome(origem, destino)
-  if (disp === 'sem-api') throw new Error('Este navegador não tem o tradutor do Chrome. Use o Chrome atualizado no computador, ou a opção Gemini.')
-  if (disp === 'unavailable') throw new Error(`O Chrome não traduz de ${IDIOMA[origem]?.nome} para ${IDIOMA[destino]?.nome}. Tente a opção Gemini.`)
-  return self.Translator.create({
-    sourceLanguage: origem, targetLanguage: destino,
-    monitor(m) { m.addEventListener('downloadprogress', e => onDownload?.(e.loaded)) },
-  })
+  return prepararTradutorChrome(origem, destino, onDownload)
+}
+
+export function liberarTradutores() {
+  for (const p of tradutores.values()) p.then(t => t.destroy?.()).catch(() => {})
+  tradutores.clear()
 }
 
 // Source language: Chrome's detector, else a small word list.
@@ -191,22 +226,19 @@ export async function traduzirTextos(textos, opts) {
   }
 
   // Chrome Translator: one block at a time, paragraph by paragraph.
+  // The translator is kept for the session (freed by liberarTradutores).
   const tr = await tradutorChrome(origem, destino, opts.onDownload)
-  try {
-    for (const t of fila) {
-      if (signal?.aborted) throw new DOMException('cancelado', 'AbortError')
-      const partes = []
-      for (const par of t.split('\n')) {
-        if (!precisaTraduzir(par)) { partes.push(par); continue }
-        const p = proteger(par, glossario)
-        partes.push(restaurar(await tr.translate(p.texto), p.mapa))
-      }
-      resultado.set(t, partes.join('\n'))
-      feitos++
-      onProgresso?.(feitos, total)
+  for (const t of fila) {
+    if (signal?.aborted) throw new DOMException('cancelado', 'AbortError')
+    const partes = []
+    for (const par of t.split('\n')) {
+      if (!precisaTraduzir(par)) { partes.push(par); continue }
+      const p = proteger(par, glossario)
+      partes.push(restaurar(await tr.translate(p.texto), p.mapa))
     }
-  } finally {
-    tr.destroy?.()
+    resultado.set(t, partes.join('\n'))
+    feitos++
+    onProgresso?.(feitos, total)
   }
   return resultado
 }

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { abrirPdf, renderizar, blocosDeTexto } from '../../lib/tradutorPdf/pdf'
 import { ocrTesseract, ocrGemini, encerrarOcr, DPI_OCR } from '../../lib/tradutorPdf/ocr'
-import { IDIOMAS, IDIOMA, traduzirTextos, detectarIdioma, disponibilidadeChrome, MODELO_GEMINI_PADRAO } from '../../lib/tradutorPdf/traducao'
+import { IDIOMAS, IDIOMA, traduzirTextos, detectarIdioma, disponibilidadeChrome, prepararTradutorChrome, liberarTradutores, MODELO_GEMINI_PADRAO } from '../../lib/tradutorPdf/traducao'
 import { garantirFontes, fontePronta, faltamGlifos } from '../../lib/tradutorPdf/fontes'
 import { ajustar } from '../../lib/tradutorPdf/layout'
 import { exportarPdf, caixaTexto } from '../../lib/tradutorPdf/exportar'
@@ -108,6 +108,7 @@ export default function TradutorPdf() {
   const [arrastando, setArrastando] = useState(false)
   const [versaoFontes, setVersaoFontes] = useState(0)
   const [mostrarGemini, setMostrarGemini] = useState(false)
+  const [pendenteGesto, setPendenteGesto] = useState(null) // { ids, lingua }: Chrome wants a click to download the model
   const ctrlRef = useRef(null)
   const paginasRef = useRef(paginas)
   const inputRef = useRef(null)
@@ -123,7 +124,7 @@ export default function TradutorPdf() {
   const ocrPendentes = blocosTodos.filter(b => b.ocr && b.revisar)
 
   // Free everything when leaving the tool.
-  useEffect(() => () => { ctrlRef.current?.abort(); encerrarOcr() }, [])
+  useEffect(() => () => { ctrlRef.current?.abort(); encerrarOcr(); liberarTradutores() }, [])
   useEffect(() => () => { pdf?.destroy?.() }, [pdf])
   // Closing/reloading with an undownloaded translation: the browser asks.
   useEffect(() => {
@@ -286,9 +287,15 @@ export default function TradutorPdf() {
     let indices
     try { indices = paginasDoIntervalo(intervalo, arquivo.paginas) } catch (e) { setErro(e.message); return }
     if (cfg.motor === 'gemini' && !chave) { setErro('Cole a sua chave do Gemini ou escolha o tradutor do Chrome.'); return }
+    // Still inside the click: with a known source language, ask Chrome for
+    // the model right now (later, after reading many pages, Chrome refuses
+    // to download it without a fresh click).
+    if (cfg.motor === 'chrome' && cfg.origem !== 'auto' && cfg.origem !== cfg.destino) {
+      prepararTradutorChrome(cfg.origem, cfg.destino, setDownload).catch(() => {})
+    }
     const ctrl = new AbortController()
     ctrlRef.current = ctrl
-    setErro(null); setAviso(null); setBaixado(false); setSelecionado(null)
+    setErro(null); setAviso(null); setBaixado(false); setSelecionado(null); setPendenteGesto(null)
     let lingua = cfg.origem === 'auto' ? null : cfg.origem
     try {
       // 1) Read every page (text or OCR). A failure in one page doesn't stop the others.
@@ -317,9 +324,20 @@ export default function TradutorPdf() {
       if (!lingua && doTexto.length) throw new Error('Não deu para descobrir o idioma do PDF. Escolha a origem manualmente.')
 
       // 3) Translate the real-text blocks now; OCR blocks wait for review.
-      if (doTexto.length) await aplicarTraducao(new Set(doTexto.map(b => b.id)), lingua, ctrl.signal)
+      let faltaClique = false
+      if (doTexto.length) {
+        try { await aplicarTraducao(new Set(doTexto.map(b => b.id)), lingua, ctrl.signal) } catch (e) {
+          if (e?.code !== 'GESTO') throw e
+          // Chrome wants a fresh click to download the model: keep the work
+          // and show a button for it (nothing read is lost).
+          setPendenteGesto({ ids: doTexto.map(b => b.id), lingua })
+          faltaClique = true
+        }
+      }
       const pend = paginasRef.current.flatMap(p => p.blocos.filter(b => b.ocr && b.revisar)).length
-      setAviso(pend ? `${pend} bloco(s) foram lidos por OCR: confira o texto lido (blocos marcados “OCR”) e toque em “Traduzir agora”.` : null)
+      setAviso(faltaClique
+        ? `As páginas foram lidas. Para traduzir, o Chrome precisa baixar o modelo de ${IDIOMA[lingua]?.nome} → ${IDIOMA[cfg.destino]?.nome}, e ele só deixa fazer isso logo depois de um clique: toque em “Baixar o modelo e traduzir”.`
+        : pend ? `${pend} bloco(s) foram lidos por OCR: confira o texto lido (blocos marcados “OCR”) e toque em “Traduzir agora”.` : null)
       const primeira = paginasRef.current.find(p => indices.includes(p.indice) && p.blocos.length)
       if (primeira) setAtual(primeira.indice)
     } catch (e) {
@@ -334,23 +352,38 @@ export default function TradutorPdf() {
   async function traduzirOcr() {
     if (exec) return
     const ids = new Set(paginasRef.current.flatMap(p => p.blocos.filter(b => b.ocr && b.revisar && !b.manter).map(b => b.id)))
-    await rodarTraducao(ids)
-    setAviso(null)
+    if (await rodarTraducao(ids)) setAviso(null)
   }
   async function retraduzir(id) { await rodarTraducao(new Set([id])) }
 
-  async function rodarTraducao(ids) {
+  async function rodarTraducao(idsPedidos, linguaForcada = null) {
+    // Blocks still waiting for the Chrome click go along with this translation.
+    const ids = new Set([...idsPedidos, ...(pendenteGesto?.ids || [])])
     if (!ids.size) return
     if (cfg.motor === 'gemini' && !chave) { setErro('Cole a sua chave do Gemini ou escolha o tradutor do Chrome.'); return }
-    const lingua = origemEfetiva || paginasRef.current.find(p => p.lingua)?.lingua
+    const lingua = linguaForcada || origemEfetiva || paginasRef.current.find(p => p.lingua)?.lingua
     if (!lingua) { setErro('Escolha o idioma de origem.'); return }
+    // Called right from a click: ask Chrome for the model before any wait.
+    if (cfg.motor === 'chrome' && lingua !== cfg.destino) prepararTradutorChrome(lingua, cfg.destino, setDownload).catch(() => {})
     const ctrl = new AbortController()
     ctrlRef.current = ctrl
-    setErro(null); setBaixado(false)
+    setErro(null); setBaixado(false); setPendenteGesto(null)
     setExec({ fase: 'traduzindo', feitos: 0, total: ids.size, msg: 'Traduzindo…' })
-    try { await aplicarTraducao(ids, lingua, ctrl.signal) } catch (e) {
-      if (!ehCancelamento(e)) setErro(e.message || String(e))
+    try { await aplicarTraducao(ids, lingua, ctrl.signal); return true } catch (e) {
+      if (e?.code === 'GESTO') {
+        setPendenteGesto({ ids: [...ids], lingua })
+        setAviso('O Chrome não deixou baixar o modelo agora. Toque em “Baixar o modelo e traduzir”.')
+      } else if (!ehCancelamento(e)) setErro(e.message || String(e))
+      return false
     } finally { setExec(null); setDownload(null) }
+  }
+
+  // The extra click Chrome asks for to download the model.
+  function continuarComClique() {
+    const p = pendenteGesto
+    if (!p) return
+    setAviso(null)
+    rodarTraducao(new Set(p.ids), p.lingua)
   }
 
   function cancelar() {
@@ -489,6 +522,9 @@ export default function TradutorPdf() {
           <button type="button" className={s.btnPrim} onClick={traduzir} disabled={!arquivo}><Languages size={16} /> {temTraducao ? 'Traduzir de novo' : 'Traduzir'}</button>
         ) : (
           <button type="button" className={s.btnPerigo} onClick={cancelar}><X size={15} /> Cancelar</button>
+        )}
+        {pendenteGesto && !exec && (
+          <button type="button" className={s.btnPrim} onClick={continuarComClique}><Download size={15} /> Baixar o modelo e traduzir</button>
         )}
         {ocrPendentes.length > 0 && !exec && (
           <button type="button" className={s.btnPrim} onClick={traduzirOcr}><ScanText size={15} /> Traduzir agora ({ocrPendentes.length} do OCR)</button>

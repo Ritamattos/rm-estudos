@@ -1,9 +1,11 @@
 // "Arquivos" (prints, PDF, .html of the sales page) and "Criativos"
 // (competitor ad images and video links), with notes and enlarged view.
-import { useState } from 'react'
-import { FileText, FileCode, Film, Trash2, ImageIcon, Link2, Plus } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { FileText, FileCode, Film, Trash2, ImageIcon, Link2, Plus, Download, ExternalLink, Eye } from 'lucide-react'
 import { AVISO_BYTES, MAX_BYTES, tamanhoTxt, linkCompleto } from '../../lib/esteira'
 import { useColarPrint, SoltarArquivos, Ampliar, LinkAbrir } from './shared'
+import { ehHtml, ehPdf, lerHtml, paginaSegura, salvarBlob, mostrarNaAba, telaPequena, PESADO_CELULAR } from '../../lib/esteiraArquivos'
+import VisualizarPagina from './VisualizarPagina'
 import s from './Esteira.module.css'
 
 const ehImagem = a => (a.mime || '').startsWith('image/') || /\.(png|jpe?g|webp|gif|avif)$/i.test(a.url)
@@ -25,6 +27,9 @@ export default function Galeria({ oferta, store, categoria }) {
   const [msg, setMsg] = useState(null)
   const [ampliar, setAmpliar] = useState(null)
   const [link, setLink] = useState({ url: '', nota: '' })
+  const [visor, setVisor] = useState(null) // { arq, html } — "Visualizar aqui"
+  const [ocupado, setOcupado] = useState(null) // id being downloaded
+  const celular = useMemo(() => telaPequena(), [])
   const total = itens.reduce((t, a) => t + (Number(a.tamanho) || 0), 0)
 
   async function enviar(files) {
@@ -44,7 +49,43 @@ export default function Galeria({ oferta, store, categoria }) {
     setEnviando(null)
     setMsg(erros.length ? erros.join(' · ') : lista.length ? `${lista.length} arquivo(s) enviado(s).` : null)
   }
-  useColarPrint(!enviando, files => enviar(files))
+  useColarPrint(!enviando && !visor, files => enviar(files))
+
+  // ── Abrir / visualizar / baixar ───────────────────────────────────────────
+  // The Storage serves .html as text/plain: download, decode with the page's
+  // charset and show it in a sandboxed iframe (never the direct URL).
+  async function conteudo(a) {
+    setOcupado(a.id)
+    try { return await store.baixarArquivo(a) } finally { setOcupado(null) }
+  }
+  async function paginaHtml(a) { return lerHtml(await conteudo(a)) }
+
+  async function abrir(a) {
+    if (!a.path || !(ehHtml(a) || ehPdf(a))) { window.open(a.url, '_blank', 'noopener'); return }
+    // Opened right on the click (before any await) so it isn't blocked.
+    const aba = window.open('', '_blank')
+    try {
+      if (ehHtml(a)) {
+        const html = await paginaHtml(a)
+        mostrarNaAba(aba, new Blob([paginaSegura(html, a.nome)], { type: 'text/html;charset=utf-8' }))
+      } else {
+        mostrarNaAba(aba, new Blob([await conteudo(a)], { type: 'application/pdf' }))
+      }
+    } catch (err) {
+      aba?.close()
+      setMsg(`Não foi possível abrir ${a.nome} (${err.message || 'erro'}). Tente “Baixar”.`)
+    }
+  }
+
+  async function visualizar(a) {
+    if (telaPequena() && a.tamanho > PESADO_CELULAR
+      && confirm(`${a.nome} tem ${tamanhoTxt(a.tamanho)} e pode ficar pesado no celular. Baixar em vez de visualizar?`)) return baixar(a)
+    try { setVisor({ arq: a, html: await paginaHtml(a) }) } catch (err) { setMsg(`Não foi possível carregar ${a.nome} (${err.message || 'erro'}).`) }
+  }
+
+  async function baixar(a) {
+    try { salvarBlob(await conteudo(a), a.nome || 'arquivo') } catch (err) { setMsg(`Não foi possível baixar ${a.nome} (${err.message || 'erro'}).`) }
+  }
 
   async function apagar(a) {
     if (!confirm(`Excluir ${a.nome || 'este item'}?`)) return
@@ -94,7 +135,10 @@ export default function Galeria({ oferta, store, categoria }) {
                   {categoria === 'arquivo' && (oferta.capa_url === a.url
                     ? <span className={s.capaTag}>capa</span>
                     : <button type="button" className={s.btnLink} onClick={() => store.updateOferta(oferta.id, { capa_url: a.url })}><ImageIcon size={12} /> capa</button>)}
-                  <button type="button" className={`${s.iconBtn} ${s.iconPerigo}`} onClick={() => apagar(a)} aria-label="Excluir"><Trash2 size={13} /></button>
+                  <span className={s.linha}>
+                    <button type="button" className={s.iconBtn} onClick={() => baixar(a)} disabled={ocupado === a.id} aria-label={`Baixar ${a.nome}`} title="Baixar"><Download size={13} /></button>
+                    <button type="button" className={`${s.iconBtn} ${s.iconPerigo}`} onClick={() => apagar(a)} aria-label="Excluir"><Trash2 size={13} /></button>
+                  </span>
                 </span>
                 {categoria === 'criativo' && <Nota arq={a} store={store} />}
               </figcaption>
@@ -115,7 +159,16 @@ export default function Galeria({ oferta, store, categoria }) {
                   <span className={s.muted}>{a.path ? tamanhoTxt(a.tamanho) : 'link'}{a.tamanho > AVISO_BYTES ? ' · arquivo grande' : ''}</span>
                   {categoria === 'criativo' && <Nota arq={a} store={store} />}
                 </span>
-                <LinkAbrir url={a.url} />
+                {!a.path ? <LinkAbrir url={a.url} /> : (
+                  <span className={`${s.arqAcoes} ${celular ? s.arqAcoesCel : ''}`}>
+                    {ocupado === a.id && <span className={s.muted}>carregando…</span>}
+                    {/* Phones: "Baixar" first; previews of big pages can be heavy there. */}
+                    {celular && <button type="button" className={s.btnSm} onClick={() => baixar(a)} disabled={ocupado === a.id}><Download size={13} /> Baixar</button>}
+                    {ehHtml(a) && <button type="button" className={s.btnSm} onClick={() => visualizar(a)} disabled={ocupado === a.id}><Eye size={13} /> Visualizar aqui</button>}
+                    <button type="button" className={s.btnSm} onClick={() => abrir(a)} disabled={ocupado === a.id}><ExternalLink size={13} /> Abrir</button>
+                    {!celular && <button type="button" className={s.btnSm} onClick={() => baixar(a)} disabled={ocupado === a.id}><Download size={13} /> Baixar</button>}
+                  </span>
+                )}
                 <button type="button" className={`${s.iconBtn} ${s.iconPerigo}`} onClick={() => apagar(a)} aria-label="Excluir"><Trash2 size={13} /></button>
               </li>
             )
@@ -124,6 +177,10 @@ export default function Galeria({ oferta, store, categoria }) {
       )}
 
       {ampliar != null && <Ampliar itens={imagens} indice={ampliar} onMudar={setAmpliar} onClose={() => setAmpliar(null)} />}
+      {visor && (
+        <VisualizarPagina nome={visor.arq.nome} html={visor.html} onClose={() => setVisor(null)}
+          onBaixar={() => baixar(visor.arq)} onNovaAba={() => abrir(visor.arq)} />
+      )}
     </div>
   )
 }

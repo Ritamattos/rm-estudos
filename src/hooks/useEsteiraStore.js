@@ -162,6 +162,19 @@ export function useEsteiraStore(user) {
     return {}
   }, [])
 
+  // File content as a Blob (to open .html/.pdf with the right type, or to
+  // download with the original name). Storage API first, public URL as a
+  // fallback.
+  const baixarArquivo = useCallback(async arq => {
+    if (arq.path) {
+      const { data, error } = await supabase.storage.from(BUCKET).download(arq.path)
+      if (!error && data) return data
+    }
+    const r = await fetch(arq.url)
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    return r.blob()
+  }, [])
+
   const deleteArquivo = useCallback(async arq => {
     const { error } = await supabase.from('rm_esteira_arquivos').delete().eq('id', arq.id)
     if (error) return { error }
@@ -190,7 +203,7 @@ export function useEsteiraStore(user) {
     nichos, ofertas, arquivos, verificacoes, loading, semTabelas,
     addNicho, renameNicho, deleteNicho, reorderNichos,
     ofertaPorLink, addOferta, updateOferta, deleteOferta,
-    uploadArquivo, addLinkCriativo, updateArquivo, deleteArquivo,
+    uploadArquivo, addLinkCriativo, updateArquivo, deleteArquivo, baixarArquivo,
     addVerificacao, deleteVerificacao,
   }
 }

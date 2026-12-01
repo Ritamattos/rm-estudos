@@ -134,7 +134,7 @@
 }
 .card:hover { border-color: var(--accent); transform: translateY(-1px); }
 .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.capa { display: block; aspect-ratio: 16 / 10; background: var(--bg3); overflow: hidden; border-bottom: 1px solid var(--border); }
+.capa { position: relative; display: block; aspect-ratio: 16 / 10; background: var(--bg3); overflow: hidden; border-bottom: 1px solid var(--border); }
 .capa img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .capaVazia { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 34px; font-weight: 700; color: var(--text3); }
 .cardCorpo { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; min-width: 0; }
@@ -201,7 +201,8 @@
 .detTopo { display: flex; align-items: flex-start; gap: 10px; }
 .voltar { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: var(--radius); color: var(--text2); }
 .voltar:hover { background: var(--bg3); color: var(--text); }
-.detCapa { width: 72px; height: 50px; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid var(--border2); flex-shrink: 0; }
+.detCapa { position: relative; display: block; width: 88px; height: 60px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border2); flex-shrink: 0; }
+.detCapa > img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .detTitulo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .nomeInput { font-family: var(--font-display); font-size: 22px !important; font-weight: 700; padding: 2px 6px !important; margin-left: -6px; background: transparent !important; border-color: transparent !important; color: var(--text); }
 .nomeInput:hover { border-color: var(--border2) !important; }
@@ -311,7 +312,7 @@
   .cardCorpo { padding: 10px; }
   .cardNome { font-size: 14px; }
   .span2 { grid-column: auto; }
-  .detCapa { display: none; }
+  .detCapa { width: 64px; height: 46px; }
   .nomeInput { font-size: 19px !important; }
   .galeria { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -335,4 +336,69 @@
   .arqAcoes { width: 100%; justify-content: flex-start; order: 3; }
   .arqAcoesCel .btnSm:first-of-type { background: var(--accent); color: #fff; border-color: var(--accent); }
   .visorAcoes .btnSm:first-child { display: none; } /* "Nova aba" fica só no computador */
+}
+
+/* ── Capa padrão (cor do nicho + iniciais) ── */
+.capaPadrao {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 10px; text-align: center; color: #fff;
+  background:
+    radial-gradient(circle at 85% 15%, hsl(calc(var(--h) + 40) 80% 60% / 0.55), transparent 55%),
+    linear-gradient(135deg, hsl(var(--h) 62% 38%), hsl(calc(var(--h) + 30) 66% 26%));
+}
+.capaIniciais { font-family: var(--font-display); font-weight: 800; font-size: clamp(26px, 5vw, 40px); line-height: 1; letter-spacing: 0.02em; text-shadow: 0 2px 10px rgba(0,0,0,0.25); }
+.capaNome { font-family: var(--font-display); font-weight: 700; font-size: 13px; line-height: 1.2; max-width: 92%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+.capaNicho { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; }
+.detCapa .capaPadrao { padding: 2px; }
+.detCapa .capaIniciais { font-size: 20px; }
+
+.trocarCapa {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  background: rgba(0,0,0,0.55); color: #fff; backdrop-filter: blur(4px);
+  opacity: 0; transition: opacity 0.15s;
+}
+.trocarCapaCompacto { width: 28px; height: 28px; padding: 0; justify-content: center; }
+.detCapa .trocarCapa { top: 4px; right: 4px; width: 22px; height: 22px; }
+.card:hover .trocarCapa, .card:focus-within .trocarCapa, .detCapa:hover .trocarCapa, .trocarCapa:focus-visible { opacity: 1; }
+.trocarCapa:hover { background: rgba(0,0,0,0.75); }
+.campoTitulo { font-size: 12px; font-weight: 600; color: var(--text2); }
+.capaEscolha { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.capaEscolha button { aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; border: 2px solid var(--border2); padding: 0; background: var(--bg3); }
+.capaEscolha button:hover:not(:disabled) { border-color: var(--accent); }
+.capaEscolha img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+
+/* ── Selo "ativa há X" (verde por faixa de tempo; cinza se parou) ── */
+.ativa {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px; border: 1px solid transparent;
+  font-size: 12.5px; font-weight: 700; line-height: 1.3; white-space: nowrap;
+  color: var(--a-fg); background: var(--a-bg); border-color: var(--a-bd, transparent);
+}
+.ativaGrande { font-size: 14px; padding: 5px 12px; gap: 6px; }
+.cardInfo .ativa { color: var(--a-fg); }
+/* claro (padrão) — contraste AA */
+.ativa_n1 { --a-fg: #166534; --a-bg: #f0fdf4; --a-bd: #bbf7d0; }
+.ativa_n2 { --a-fg: #14532d; --a-bg: #bbf7d0; --a-bd: #86efac; }
+.ativa_n3 { --a-fg: #ffffff; --a-bg: #15803d; }
+.ativa_n4 { --a-fg: #ffffff; --a-bg: #14532d; --a-bd: #facc15; box-shadow: 0 0 0 1px #facc15; }
+.ativa_parada { --a-fg: var(--text2); --a-bg: var(--bg3); --a-bd: var(--border2); font-weight: 600; }
+/* escuro */
+:global([data-theme="dark"]) .ativa_n1 { --a-fg: #bbf7d0; --a-bg: rgba(134,239,172,0.10); --a-bd: rgba(134,239,172,0.25); }
+:global([data-theme="dark"]) .ativa_n2 { --a-fg: #dcfce7; --a-bg: rgba(74,222,128,0.24); --a-bd: rgba(74,222,128,0.4); }
+:global([data-theme="dark"]) .ativa_n3 { --a-fg: #ffffff; --a-bg: #15803d; }
+:global([data-theme="dark"]) .ativa_n4 { --a-fg: #ffffff; --a-bg: #166534; --a-bd: #facc15; box-shadow: 0 0 0 1px #facc15, 0 0 12px rgba(74,222,128,0.35); }
+.ativaEstrela { color: #facc15; fill: #facc15; }
+
+/* filtro/ordem por tempo ativa em uso */
+.filtroTempoAtivo { border-color: #16a34a !important; box-shadow: 0 0 0 1px #16a34a inset; font-weight: 600; }
+.tabela th.colDestaque { color: #16a34a; }
+:global([data-theme="dark"]) .tabela th.colDestaque { color: #4ade80; }
+.tabela td.colDestaque { background-image: linear-gradient(rgba(34,197,94,0.06), rgba(34,197,94,0.06)); }
+.destaqueTempo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 768px), (hover: none) {
+  .trocarCapa { opacity: 1; }
 }

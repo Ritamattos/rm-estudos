@@ -3,14 +3,18 @@ import { useState, useEffect } from 'react'
 import { ArrowLeft, Trash2, Plus, X, Archive, History, Info } from 'lucide-react'
 import {
   STATUS, TIPOS_PAGINA, MOEDAS, ETAPAS_FUNIL, ETAPA_LABEL,
-  linkBibliotecaAnuncios, linkSalvarArquivo, linkCopiasArquivo, ativaTxt, dataBR, normalizarLink,
+  linkBibliotecaAnuncios, linkSalvarArquivo, linkCopiasArquivo, dataBR, normalizarLink,
 } from '../../lib/esteira'
 import { parseNum, numToInput } from '../criativos/shared'
 import { StatusChip, Estrelas, LinkAbrir } from './shared'
 import Anotacoes from './Anotacoes'
 import Galeria from './Galeria'
 import Evolucao from './Evolucao'
+import { Capa, AtivaBadge, TrocarCapa, BotaoTrocarCapa } from './Capa'
 import s from './Esteira.module.css'
+
+// Offers that already had one automatic-cover try in this session.
+const TENTOU_CAPA = new Set()
 
 const ABAS = [
   { id: 'resumo', label: 'Resumo' },
@@ -108,13 +112,34 @@ function Funil({ oferta, salvar }) {
 export default function OfertaDetalhe({ oferta, store, verifs, aviso, onFecharAviso, onVoltar }) {
   const [aba, setAba] = useState('resumo')
   const [erro, setErro] = useState(null)
+  const [trocarCapa, setTrocarCapa] = useState(false)
+  const [capaMsg, setCapaMsg] = useState(null)
   const o = oferta
+  const nomeNicho = store.nichos.find(n => n.id === o.nicho_id)?.nome
+
+  async function capaAuto(opts, motivo) {
+    setCapaMsg('Gerando capa…')
+    const r = await store.gerarCapaAuto(o.id, opts)
+    setCapaMsg(r?.data ? `Capa gerada ${motivo}.` : r?.erro ? `Capa automática não gerada: ${r.erro}. Use “Trocar capa”.` : null)
+    if (r?.data) setTimeout(() => setCapaMsg(null), 3000)
+  }
+
+  // Offer without a cover: one try per session when it's opened (never in bulk).
+  useEffect(() => {
+    if (o.capa_url || store.semTabelas || TENTOU_CAPA.has(o.id)) return
+    TENTOU_CAPA.add(o.id)
+    capaAuto({}, 'automaticamente')
+  }, [o.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function salvar(patch) {
     const res = await store.updateOferta(o.id, patch)
     if (res?.duplicada) setErro(`Esse link já é de outra oferta: “${res.duplicada.nome}”.`)
     else if (res?.error) setErro('Não foi possível salvar. Verifique a conexão.')
-    else setErro(null)
+    else {
+      setErro(null)
+      // New link: cover from its preview image (a manual cover is kept).
+      if ('link_vendas' in patch) capaAuto({ so: 'link' }, 'pelo link')
+    }
   }
   async function excluir() {
     if (!confirm(`Excluir a oferta "${o.nome}" com todos os arquivos, criativos e verificações?`)) return
@@ -130,7 +155,10 @@ export default function OfertaDetalhe({ oferta, store, verifs, aviso, onFecharAv
     <div className={s.detalhe}>
       <div className={s.detTopo}>
         <button type="button" className={s.voltar} onClick={onVoltar} aria-label="Voltar para a lista" title="Voltar"><ArrowLeft size={18} /></button>
-        {o.capa_url && <img className={s.detCapa} src={o.capa_url} alt="" />}
+        <span className={s.detCapa}>
+          <Capa oferta={o} nicho={nomeNicho} pequena />
+          <BotaoTrocarCapa compacto onClick={() => setTrocarCapa(true)} />
+        </span>
         <div className={s.detTitulo}>
           <input className={s.nomeInput} defaultValue={o.nome} key={o.nome} aria-label="Nome da oferta"
             onBlur={e => { const v = e.target.value.trim(); if (v && v !== o.nome) salvar({ nome: v }); else e.target.value = o.nome }}
@@ -138,9 +166,11 @@ export default function OfertaDetalhe({ oferta, store, verifs, aviso, onFecharAv
           <span className={s.detMeta}>
             <StatusChip status={o.status} />
             <Estrelas valor={o.nota} onChange={v => salvar({ nota: v })} />
-            {ativaTxt(o) && <span className={s.muted}>{ativaTxt(o)}</span>}
+            <AtivaBadge oferta={o} grande />
             <LinkAbrir url={o.link_vendas}>Página de vendas</LinkAbrir>
+            <button type="button" className={s.btnLink} onClick={() => setTrocarCapa(true)}>Trocar capa</button>
           </span>
+          {capaMsg && <span className={s.muted} aria-live="polite">{capaMsg}</span>}
         </div>
         <button type="button" className={`${s.iconBtn} ${s.iconPerigo}`} onClick={excluir} title="Excluir oferta" aria-label="Excluir oferta"><Trash2 size={16} /></button>
       </div>
@@ -192,7 +222,7 @@ export default function OfertaDetalhe({ oferta, store, verifs, aviso, onFecharAv
               <DataFlex label="Ativa desde" valor={o.ativa_desde} onSalvar={v => salvar({ ativa_desde: v })} />
               <DataFlex label="Parou em · opcional" valor={o.parou_em} onSalvar={v => salvar({ parou_em: v })} />
             </div>
-            <p className={s.destaqueTempo}>{ativaTxt(o) || 'Informe “Ativa desde” para ver há quanto tempo está no ar.'}{o.parou_em ? ` · parou em ${dataBR(o.parou_em)}` : ''}</p>
+            <p className={s.destaqueTempo}>{o.ativa_desde ? <AtivaBadge oferta={o} grande /> : 'Informe “Ativa desde” para ver há quanto tempo está no ar.'}{o.parou_em ? <span className={s.muted}> parou em {dataBR(o.parou_em)}</span> : ''}</p>
           </section>
 
           <section className={s.painel}>
@@ -225,6 +255,7 @@ export default function OfertaDetalhe({ oferta, store, verifs, aviso, onFecharAv
       {aba === 'arquivos' && <Galeria oferta={o} store={store} categoria="arquivo" />}
       {aba === 'criativos' && <Galeria oferta={o} store={store} categoria="criativo" />}
       {aba === 'evolucao' && <Evolucao oferta={o} store={store} verifs={verifs} />}
+      {trocarCapa && <TrocarCapa oferta={o} store={store} onClose={() => setTrocarCapa(false)} />}
     </div>
   )
 }

@@ -4,6 +4,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { NICHOS_PADRAO, normalizarLink, linkCompleto } from '../lib/esteira'
+import { miniatura, capaDoHtml, capaRemota } from '../lib/esteiraCapa'
+import { lerHtml, ehHtml } from '../lib/esteiraArquivos'
 
 const BUCKET = 'rm-files'
 const porData = list => [...list].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
@@ -21,18 +23,22 @@ export function useEsteiraStore(user) {
   const [verificacoes, setVerificacoes] = useState([])
   const [loading, setLoading] = useState(true)
   const [semTabelas, setSemTabelas] = useState(false)
+  const [semCapa, setSemCapa] = useState(false) // migration 026 missing (cover_path / cover_source)
+  const ofertasRef = useRef([])
   const semeando = useRef(false)
 
   const load = useCallback(async () => {
-    const [n, o, a, v] = await Promise.all([
+    const [n, o, a, v, probe] = await Promise.all([
       supabase.from('rm_esteira_nichos').select('*').eq('user_id', user.id).order('ordem').order('created_at'),
       supabase.from('rm_esteira_ofertas').select('*').eq('user_id', user.id),
       supabase.from('rm_esteira_arquivos').select('*').eq('user_id', user.id),
       supabase.from('rm_esteira_verificacoes').select('*').eq('user_id', user.id),
+      supabase.from('rm_esteira_ofertas').select('id, cover_path, cover_source').limit(1),
     ])
     const erro = [n, o, a, v].find(r => r.error)
     if (erro) console.warn('[esteira]', erro.error.message)
     setSemTabelas(!!erro)
+    setSemCapa(!erro && !!probe.error)
     let lista = n.data || []
     // First visit: create the default niches once.
     if (!n.error && lista.length === 0 && !semeando.current) {
@@ -43,6 +49,7 @@ export function useEsteiraStore(user) {
     }
     setNichos(lista)
     setOfertas(porData(o.data || []))
+    ofertasRef.current = o.data || []
     setArquivos(porData(a.data || []))
     setVerificacoes(v.data || [])
   }, [user])
@@ -104,6 +111,7 @@ export function useEsteiraStore(user) {
       return { error }
     }
     setOfertas(prev => porData([...prev, data]))
+    ofertasRef.current = [...ofertasRef.current.filter(x => x.id !== data.id), data] // cover can be made right away
     return { data }
   }, [user, ofertas])
 
@@ -118,6 +126,7 @@ export function useEsteiraStore(user) {
     const { data, error } = await supabase.from('rm_esteira_ofertas').update(patch).eq('id', id).select().single()
     if (error) return { error }
     setOfertas(prev => prev.map(o => (o.id === id ? data : o)))
+    ofertasRef.current = ofertasRef.current.map(o => (o.id === id ? data : o))
     return { data }
   }, [ofertas])
 
@@ -183,6 +192,79 @@ export function useEsteiraStore(user) {
     return {}
   }, [])
 
+  // ── Capa ──────────────────────────────────────────────────────────────────
+  // cover_source: manual (your choice, never replaced automatically) ·
+  // auto_html (from the saved .html) · auto_link (og:image of the link).
+  const arquivosRef = useRef([])
+  useEffect(() => { ofertasRef.current = ofertas }, [ofertas])
+  useEffect(() => { arquivosRef.current = arquivos }, [arquivos])
+  const atual = id => ofertasRef.current.find(o => o.id === id)
+
+  const salvarCapa = useCallback(async (id, blob, source) => {
+    const o = atual(id)
+    if (!o) return { erro: 'oferta não encontrada' }
+    const thumb = await miniatura(blob)
+    const path = `${user.id}/esteira/${id}/capa-${Date.now()}.jpg`
+    const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, thumb, { contentType: 'image/jpeg' })
+    if (upErr) return { erro: upErr.message || 'falha no upload' }
+    const capa_url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+    const patch = semCapa ? { capa_url } : { capa_url, cover_path: path, cover_source: source }
+    const { data, error } = await supabase.from('rm_esteira_ofertas').update(patch).eq('id', id).select().single()
+    if (error) { supabase.storage.from(BUCKET).remove([path]).catch(() => {}); return { erro: error.message } }
+    if (o.cover_path && o.cover_path !== path) supabase.storage.from(BUCKET).remove([o.cover_path]).catch(() => {})
+    setOfertas(prev => prev.map(x => (x.id === id ? data : x)))
+    ofertasRef.current = ofertasRef.current.map(x => (x.id === id ? data : x))
+    return { data }
+  }, [user, semCapa])
+
+  const removerCapa = useCallback(async id => {
+    const o = atual(id)
+    const patch = semCapa ? { capa_url: '' } : { capa_url: '', cover_path: '', cover_source: '' }
+    const { data, error } = await supabase.from('rm_esteira_ofertas').update(patch).eq('id', id).select().single()
+    if (error) return { erro: error.message }
+    if (o?.cover_path) supabase.storage.from(BUCKET).remove([o.cover_path]).catch(() => {})
+    setOfertas(prev => prev.map(x => (x.id === id ? data : x)))
+    ofertasRef.current = ofertasRef.current.map(x => (x.id === id ? data : x))
+    return { data }
+  }, [semCapa])
+
+  // Automatic cover. { html } = a .html File/Blob just uploaded; without it,
+  // the newest .html of the offer, else the sales-page link (one call to
+  // fetch-page-cover). Never replaces a manual cover unless `forcar`.
+  // Returns { data } | { pulou } | { erro } and never throws.
+  const gerarCapaAuto = useCallback(async (id, { html, forcar = false, so } = {}) => {
+    try {
+      const o = atual(id)
+      if (!o) return { erro: 'oferta não encontrada' }
+      const manual = o.cover_source === 'manual' || (semCapa && o.capa_url)
+      if (manual && !forcar) return { pulou: 'capa manual' }
+      let arquivoHtml = html
+      if (!arquivoHtml && so !== 'link') {
+        const arq = arquivosRef.current.find(a => a.oferta_id === id && a.path && ehHtml(a))
+        if (arq) arquivoHtml = await baixarArquivo(arq)
+      }
+      if (arquivoHtml) {
+        const achada = await capaDoHtml(await lerHtml(arquivoHtml))
+        if (achada) {
+          const blob = achada.blob || await capaRemota({ imageUrl: achada.imageUrl })
+          return await salvarCapa(id, blob, 'auto_html')
+        }
+        if (so === 'html') return { erro: 'o .html não tem imagem de capa' }
+      }
+      // From the link: an html-based cover is more faithful, keep it.
+      if (o.cover_source === 'auto_html' && !forcar) return { pulou: 'capa do .html' }
+      if (!o.link_vendas) return { erro: 'sem link' }
+      return await salvarCapa(id, await capaRemota({ url: o.link_vendas }), 'auto_link')
+    } catch (e) {
+      return { erro: e?.message || String(e) }
+    }
+  }, [salvarCapa, semCapa, baixarArquivo])
+
+  // "Usar como capa" on any image of Arquivos or Criativos (manual).
+  const capaDeArquivo = useCallback(async (id, arq) => {
+    try { return await salvarCapa(id, await baixarArquivo(arq), 'manual') } catch (e) { return { erro: e?.message || String(e) } }
+  }, [salvarCapa, baixarArquivo])
+
   // ── Verificações ──────────────────────────────────────────────────────────
   const addVerificacao = useCallback(async (ofertaId, fields) => {
     const { data, error } = await supabase.from('rm_esteira_verificacoes')
@@ -200,10 +282,11 @@ export function useEsteiraStore(user) {
   }, [])
 
   return {
-    nichos, ofertas, arquivos, verificacoes, loading, semTabelas,
+    nichos, ofertas, arquivos, verificacoes, loading, semTabelas, semCapa,
     addNicho, renameNicho, deleteNicho, reorderNichos,
     ofertaPorLink, addOferta, updateOferta, deleteOferta,
     uploadArquivo, addLinkCriativo, updateArquivo, deleteArquivo, baixarArquivo,
     addVerificacao, deleteVerificacao,
+    salvarCapa, removerCapa, gerarCapaAuto, capaDeArquivo,
   }
 }

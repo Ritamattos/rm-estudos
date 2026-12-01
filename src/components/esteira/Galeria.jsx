@@ -40,11 +40,20 @@ export default function Galeria({ oferta, store, categoria }) {
       lista = lista.filter(f => f.size <= AVISO_BYTES)
     }
     const erros = grandes.map(f => `${f.name}: acima do limite de ${tamanhoTxt(MAX_BYTES)}`)
+    let temCapa = !!oferta.capa_url
     for (let i = 0; i < lista.length; i++) {
       setEnviando(`${i + 1} de ${lista.length}`)
       const r = await store.uploadArquivo(oferta.id, lista[i], categoria)
       if (r.error) erros.push(`${lista[i].name}: não enviou (${r.error.message || 'erro'})`)
-      else if (categoria === 'arquivo' && !oferta.capa_url && ehImagem(r.data)) await store.updateOferta(oferta.id, { capa_url: r.data.url })
+      else if (categoria === 'arquivo' && ehHtml(r.data)) {
+        // Saved page (SingleFile): automatic cover from it (a manual one is kept).
+        const c = await store.gerarCapaAuto(oferta.id, { html: lista[i], so: 'html' })
+        if (c?.data) { temCapa = true; erros.push('Capa gerada a partir da página salva.') }
+      } else if (categoria === 'arquivo' && !temCapa && ehImagem(r.data)) {
+        temCapa = true
+        // No cover yet: the first print becomes an automatic one.
+        await store.salvarCapa(oferta.id, lista[i], 'auto_html')
+      }
     }
     setEnviando(null)
     setMsg(erros.length ? erros.join(' · ') : lista.length ? `${lista.length} arquivo(s) enviado(s).` : null)
@@ -90,7 +99,8 @@ export default function Galeria({ oferta, store, categoria }) {
   async function apagar(a) {
     if (!confirm(`Excluir ${a.nome || 'este item'}?`)) return
     await store.deleteArquivo(a)
-    if (oferta.capa_url && oferta.capa_url === a.url) await store.updateOferta(oferta.id, { capa_url: imagens.find(x => x.id !== a.id && categoria === 'arquivo')?.url || '' })
+    // Old offers (before the thumbnails) used the file itself as the cover.
+    if (oferta.capa_url && oferta.capa_url === a.url) await store.removerCapa(oferta.id)
   }
 
   async function addLink(e) {
@@ -132,9 +142,7 @@ export default function Galeria({ oferta, store, categoria }) {
                   <span className={s.muted}>{tamanhoTxt(a.tamanho)}{a.tamanho > AVISO_BYTES ? ' ⚠' : ''}</span>
                 </span>
                 <span className={s.thumbAcoes}>
-                  {categoria === 'arquivo' && (oferta.capa_url === a.url
-                    ? <span className={s.capaTag}>capa</span>
-                    : <button type="button" className={s.btnLink} onClick={() => store.updateOferta(oferta.id, { capa_url: a.url })}><ImageIcon size={12} /> capa</button>)}
+                  <button type="button" className={s.btnLink} onClick={async () => { setMsg('Trocando a capa…'); const r = await store.capaDeArquivo(oferta.id, a); setMsg(r?.erro ? `Não deu para usar como capa: ${r.erro}` : 'Capa trocada.') }}><ImageIcon size={12} /> Usar como capa</button>
                   <span className={s.linha}>
                     <button type="button" className={s.iconBtn} onClick={() => baixar(a)} disabled={ocupado === a.id} aria-label={`Baixar ${a.nome}`} title="Baixar"><Download size={13} /></button>
                     <button type="button" className={`${s.iconBtn} ${s.iconPerigo}`} onClick={() => apagar(a)} aria-label="Excluir"><Trash2 size={13} /></button>

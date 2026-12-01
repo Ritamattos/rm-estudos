@@ -1,17 +1,19 @@
 // Aba "Esteira" (perfil Empresa): biblioteca de ofertas de concorrentes.
 // Nada é coletado automaticamente: tudo entra por link, upload ou digitação.
 import { useState, useMemo, useEffect } from 'react'
-import { Plus, LayoutGrid, Table2, Search, MoreHorizontal, Pencil, Trash2, Clock, Megaphone, Layers } from 'lucide-react'
+import { Plus, LayoutGrid, Table2, Search, MoreHorizontal, Pencil, Trash2, Megaphone, Layers } from 'lucide-react'
 import SideDrawer, { DrawerCloseButton } from '../SideDrawer'
 import { useDragReorder } from '../../hooks/useDragReorder'
 import { useEsteiraStore } from '../../hooks/useEsteiraStore'
 import {
   STATUS, TIPOS_PAGINA, TIPO_PAGINA_LABEL, FILTRO_TEMPO, ORDENS,
-  filtrarOfertas, ordenarOfertas, ordenarVerif, tendencia, semVerificar, ativaTxt,
+  filtrarOfertas, ordenarOfertas, ordenarVerif, tendencia, semVerificar,
 } from '../../lib/esteira'
 import { hojeSP } from '../../lib/periodo'
 import { StatusChip, Estrelas, AvisoMigracao, Tendencia } from './shared'
 import NovaOferta from './NovaOferta'
+import { Capa, AtivaBadge, TrocarCapa, BotaoTrocarCapa } from './Capa'
+import sql026 from '../../../supabase/migrations/026_esteira_capa.sql?raw'
 import OfertaDetalhe from './OfertaDetalhe'
 import s from './Esteira.module.css'
 
@@ -28,6 +30,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
   const [aberta, setAberta] = useState(() => ler('rm-esteira-oferta', null))
   const [vista, setVista] = useState(lerVista)
   const [nova, setNova] = useState(false)
+  const [trocarCapa, setTrocarCapa] = useState(null) // oferta
   const [aviso, setAviso] = useState(null) // mensagem ao abrir uma oferta (ex.: duplicada)
   const [menu, setMenu] = useState(null)
   const [editNicho, setEditNicho] = useState(null) // { id, nome } | { id: 'novo', nome }
@@ -151,6 +154,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
 
             <div className={s.conteudo}>
               {store.semTabelas && <AvisoMigracao />}
+              {!store.semTabelas && store.semCapa && <AvisoMigracao numero="026" sql={sql026} texto="Sem ela a capa automática funciona, mas não dá para saber se a capa foi escolhida por você ou gerada sozinha." />}
 
               <div className={s.filtros}>
                 <label className={s.busca}><Search size={15} /><input value={f.busca} onChange={e => setF(p => ({ ...p, busca: e.target.value }))} placeholder="Buscar por nome ou link" aria-label="Buscar" /></label>
@@ -158,7 +162,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
                 <select value={f.pais} onChange={e => setF(p => ({ ...p, pais: e.target.value }))} aria-label="País"><option value="">Todos os países</option>{paises.map(x => <option key={x}>{x}</option>)}</select>
                 <select value={f.tipo} onChange={e => setF(p => ({ ...p, tipo: e.target.value }))} aria-label="Tipo de página"><option value="">Todos os tipos</option>{TIPOS_PAGINA.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
                 <select value={f.tag} onChange={e => setF(p => ({ ...p, tag: e.target.value }))} aria-label="Tag"><option value="">Todas as tags</option>{tags.map(x => <option key={x}>{x}</option>)}</select>
-                <select value={f.tempo} onChange={e => setF(p => ({ ...p, tempo: e.target.value }))} aria-label="Tempo ativa">{FILTRO_TEMPO.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+                <select className={f.tempo || ordem === 'antiga' ? s.filtroTempoAtivo : ''} value={f.tempo} onChange={e => setF(p => ({ ...p, tempo: e.target.value }))} aria-label="Tempo ativa">{FILTRO_TEMPO.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
                 <select value={ordem} onChange={e => setOrdem(e.target.value)} aria-label="Ordenar">{ORDENS.map(x => <option key={x.id} value={x.id}>Ordenar: {x.label}</option>)}</select>
                 <span className={s.filtrosFim}>
                   {filtrosAtivos && <button type="button" className={s.btnLink} onClick={() => setF({ busca: '', status: '', pais: '', tipo: '', tag: '', tempo: '' })}>Limpar filtros</button>}
@@ -181,26 +185,27 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
                     const ult = ordenarVerif(vs).at(-1)
                     const atraso = semVerificar(o, vs, hoje)
                     return (
-                      <button type="button" key={o.id} className={s.card} onClick={() => abrir(o.id)}>
-                        <span className={s.capa}>{o.capa_url ? <img src={o.capa_url} alt="" loading="lazy" /> : <span className={s.capaVazia}>{o.nome.slice(0, 1).toUpperCase()}</span>}</span>
+                      <div key={o.id} className={s.card} role="button" tabIndex={0} aria-label={`Abrir ${o.nome}`} onClick={() => abrir(o.id)}
+                        onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrir(o.id) } }}>
+                        <span className={s.capa}><Capa oferta={o} nicho={nomeNicho(o.nicho_id)} /><BotaoTrocarCapa compacto onClick={() => setTrocarCapa(o)} /></span>
                         <span className={s.cardCorpo}>
                           <span className={s.cardTopo}><StatusChip status={o.status} /><Estrelas valor={o.nota} size={12} /></span>
                           <strong className={s.cardNome}>{o.nome}</strong>
                           <span className={s.cardNicho}>{nomeNicho(o.nicho_id)}{o.tipo_pagina ? ` · ${TIPO_PAGINA_LABEL[o.tipo_pagina]}` : ''}{o.pais ? ` · ${o.pais}` : ''}</span>
                           <span className={s.cardInfo}>
-                            {ativaTxt(o, hoje) && <span><Clock size={12} /> {ativaTxt(o, hoje)}</span>}
+                            <AtivaBadge oferta={o} />
                             {ult && <span><Megaphone size={12} /> {ult.anuncios_ativos} anúncio{ult.anuncios_ativos === 1 ? '' : 's'} <Tendencia t={tendencia(vs)} /></span>}
                           </span>
                           {atraso && <span className={s.atraso}>Sem verificar há {atraso} dias</span>}
                         </span>
-                      </button>
+                      </div>
                     )
                   })}
                 </div>
               ) : (
                 <div className={s.tabelaWrap}>
                   <table className={s.tabela}>
-                    <thead><tr><th>Oferta</th><th>Nicho</th><th>Status</th><th>Tempo ativa</th><th className={s.num}>Anúncios</th><th>Tipo</th><th>País</th><th>Nota</th></tr></thead>
+                    <thead><tr><th>Oferta</th><th>Nicho</th><th>Status</th><th className={ordem === 'antiga' || f.tempo ? s.colDestaque : ''}>Tempo ativa</th><th className={s.num}>Anúncios</th><th>Tipo</th><th>País</th><th>Nota</th></tr></thead>
                     <tbody>
                       {lista.map(o => {
                         const vs = verifPorOferta.get(o.id) || []
@@ -211,7 +216,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
                             <td><strong>{o.nome}</strong>{atraso && <small className={s.atraso}>sem verificar há {atraso} dias</small>}</td>
                             <td>{nomeNicho(o.nicho_id)}</td>
                             <td><StatusChip status={o.status} /></td>
-                            <td>{ativaTxt(o, hoje) || '—'}</td>
+                            <td className={ordem === 'antiga' || f.tempo ? s.colDestaque : ''}><AtivaBadge oferta={o} /></td>
                             <td className={s.num}>{ult ? <>{ult.anuncios_ativos} <Tendencia t={tendencia(vs)} /></> : '—'}</td>
                             <td>{TIPO_PAGINA_LABEL[o.tipo_pagina] || '—'}</td>
                             <td>{o.pais || '—'}</td>
@@ -233,6 +238,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
           onCriada={id => abrir(id)}
           onDuplicada={o => abrir(o.id, 'Essa oferta já está na sua lista. Abrimos a que você já tinha salvo.')} />
       )}
+      {trocarCapa && <TrocarCapa oferta={trocarCapa} store={store} onClose={() => setTrocarCapa(null)} />}
     </div>
   )
 }

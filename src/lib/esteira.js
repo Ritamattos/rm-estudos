@@ -125,6 +125,23 @@ export function ativaTxt(oferta, hoje = hojeSP()) {
   return oferta.parou_em ? `ficou ativa ${dur}` : `ativa há ${dur}`
 }
 
+// Badge of the time active (green shades by age; gray when it stopped).
+//   n1: < 1 month (in days) · n2: 1–3 months · n3: 3–6 months (probably
+//   validated) · n4: 6+ months (extra highlight) · parada: stopped.
+// null when there's no "Ativa desde".
+export function ativaInfo(oferta, hoje = hojeSP()) {
+  const ini = dataDe(oferta.ativa_desde)
+  if (!ini) return null
+  const parada = !!oferta.parou_em
+  const fim = dataDe(oferta.parou_em) || hoje
+  const meses = fim < ini ? 0 : mesesEntre(ini, fim)
+  const dias = Math.max(0, diffDays(ini, fim))
+  const dur = meses >= 1 ? `${meses} ${meses === 1 ? 'mês' : 'meses'}` : `${dias} ${dias === 1 ? 'dia' : 'dias'}`
+  const texto = parada ? `rodou por ${dur}` : meses < 1 && dias === 0 ? 'ativa desde hoje' : `ativa há ${dur}`
+  const nivel = parada ? 'parada' : meses < 1 ? 'n1' : meses < 3 ? 'n2' : meses < 6 ? 'n3' : 'n4'
+  return { texto, nivel, meses, dias, parada }
+}
+
 // "AAAA-MM" or "AAAA-MM-DD" → "mm/aaaa" or "dd/mm/aaaa".
 export const dataBR = v => (!v ? '' : v.split('-').reverse().join('/'))
 

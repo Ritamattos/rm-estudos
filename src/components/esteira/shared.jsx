@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { Star, X, ExternalLink, Copy, Check, AlertTriangle, ChevronDown, ImagePlus, TrendingUp, TrendingDown, ArrowRight } from 'lucide-react'
 import { STATUS_LABEL, linkCompleto } from '../../lib/esteira'
 import { copiarTexto } from '../criativos/mudancas'
-import sql from '../../../supabase/migrations/025_esteira.sql?raw'
+import sql025 from '../../../supabase/migrations/025_esteira.sql?raw'
 import s from './Esteira.module.css'
 
 export function StatusChip({ status }) {
@@ -115,7 +115,7 @@ export function Ampliar({ itens, indice, onClose, onMudar }) {
   )
 }
 
-export function AvisoMigracao() {
+export function AvisoMigracao({ numero = '025', sql = sql025, texto = 'Sem ela a Esteira não consegue salvar ofertas.' }) {
   const [copiado, setCopiado] = useState(null)
   async function copiar() {
     const ok = await copiarTexto(sql)
@@ -124,7 +124,7 @@ export function AvisoMigracao() {
   }
   return (
     <div className={s.aviso} role="alert">
-      <p><AlertTriangle size={15} /> <strong>Falta rodar a migration 025 no Supabase.</strong> Sem ela a Esteira não consegue salvar ofertas.</p>
+      <p><AlertTriangle size={15} /> <strong>Falta rodar a migration {numero} no Supabase.</strong> {texto}</p>
       <p className={s.muted}>Abra o Supabase › SQL Editor, cole o SQL e toque em Run. Depois recarregue o app.</p>
       <div className={s.linha}>
         <button type="button" className={s.btnPrim} onClick={copiar}>{copiado === 'ok' ? <><Check size={14} /> SQL copiado!</> : <><Copy size={14} /> Copiar SQL</>}</button>

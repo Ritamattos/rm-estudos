@@ -1,0 +1,196 @@
+// Data of the "Esteira" tab (migration 025): niches, competitor offers,
+// their files/creatives and the ad-count checks. Files go to the existing
+// rm-files bucket under <user id>/esteira/<offer id>/.
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { supabase } from '../lib/supabase'
+import { NICHOS_PADRAO, normalizarLink, linkCompleto } from '../lib/esteira'
+
+const BUCKET = 'rm-files'
+const porData = list => [...list].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+
+// Safe file name for the storage path (keeps the extension).
+function nomeSeguro(nome) {
+  const limpo = String(nome || 'arquivo').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-')
+  return limpo.slice(-80) || 'arquivo'
+}
+
+export function useEsteiraStore(user) {
+  const [nichos, setNichos] = useState([])
+  const [ofertas, setOfertas] = useState([])
+  const [arquivos, setArquivos] = useState([])
+  const [verificacoes, setVerificacoes] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [semTabelas, setSemTabelas] = useState(false)
+  const semeando = useRef(false)
+
+  const load = useCallback(async () => {
+    const [n, o, a, v] = await Promise.all([
+      supabase.from('rm_esteira_nichos').select('*').eq('user_id', user.id).order('ordem').order('created_at'),
+      supabase.from('rm_esteira_ofertas').select('*').eq('user_id', user.id),
+      supabase.from('rm_esteira_arquivos').select('*').eq('user_id', user.id),
+      supabase.from('rm_esteira_verificacoes').select('*').eq('user_id', user.id),
+    ])
+    const erro = [n, o, a, v].find(r => r.error)
+    if (erro) console.warn('[esteira]', erro.error.message)
+    setSemTabelas(!!erro)
+    let lista = n.data || []
+    // First visit: create the default niches once.
+    if (!n.error && lista.length === 0 && !semeando.current) {
+      semeando.current = true
+      const { data } = await supabase.from('rm_esteira_nichos')
+        .insert(NICHOS_PADRAO.map((nome, i) => ({ user_id: user.id, nome, ordem: i }))).select()
+      lista = (data || []).sort((x, y) => x.ordem - y.ordem)
+    }
+    setNichos(lista)
+    setOfertas(porData(o.data || []))
+    setArquivos(porData(a.data || []))
+    setVerificacoes(v.data || [])
+  }, [user])
+
+  useEffect(() => {
+    if (!user) return
+    ;(async () => { setLoading(true); await load(); setLoading(false) })()
+  }, [user, load])
+
+  // ── Nichos ────────────────────────────────────────────────────────────────
+  const addNicho = useCallback(async nome => {
+    const { data, error } = await supabase.from('rm_esteira_nichos')
+      .insert({ user_id: user.id, nome, ordem: nichos.length }).select().single()
+    if (error) return { error }
+    setNichos(prev => [...prev, data])
+    return { data }
+  }, [user, nichos.length])
+
+  const renameNicho = useCallback(async (id, nome) => {
+    const { error } = await supabase.from('rm_esteira_nichos').update({ nome }).eq('id', id)
+    if (error) return { error }
+    setNichos(prev => prev.map(n => (n.id === id ? { ...n, nome } : n)))
+    return {}
+  }, [])
+
+  // Offers of a deleted niche stay, without niche ("on delete set null").
+  const deleteNicho = useCallback(async id => {
+    const { error } = await supabase.from('rm_esteira_nichos').delete().eq('id', id)
+    if (error) return { error }
+    setNichos(prev => prev.filter(n => n.id !== id))
+    setOfertas(prev => prev.map(o => (o.nicho_id === id ? { ...o, nicho_id: null } : o)))
+    return {}
+  }, [])
+
+  const reorderNichos = useCallback(async ids => {
+    setNichos(prev => ids.map((id, i) => ({ ...prev.find(n => n.id === id), ordem: i })))
+    await Promise.all(ids.map((id, i) => supabase.from('rm_esteira_nichos').update({ ordem: i }).eq('id', id)))
+  }, [])
+
+  // ── Ofertas ───────────────────────────────────────────────────────────────
+  const ofertaPorLink = useCallback(link => {
+    const k = normalizarLink(link)
+    return k ? ofertas.find(o => o.link_norm === k) : null
+  }, [ofertas])
+
+  const addOferta = useCallback(async fields => {
+    const link_vendas = linkCompleto(fields.link_vendas)
+    const link_norm = normalizarLink(link_vendas)
+    const existente = ofertas.find(o => o.link_norm === link_norm)
+    if (existente) return { duplicada: existente }
+    const { data, error } = await supabase.from('rm_esteira_ofertas')
+      .insert({ ...fields, link_vendas, link_norm, user_id: user.id }).select().single()
+    if (error) {
+      // Saved from another device in the meantime.
+      if (error.code === '23505') {
+        const { data: d } = await supabase.from('rm_esteira_ofertas').select('*').eq('user_id', user.id).eq('link_norm', link_norm).maybeSingle()
+        if (d) { setOfertas(prev => (prev.some(o => o.id === d.id) ? prev : porData([...prev, d]))); return { duplicada: d } }
+      }
+      return { error }
+    }
+    setOfertas(prev => porData([...prev, data]))
+    return { data }
+  }, [user, ofertas])
+
+  const updateOferta = useCallback(async (id, fields) => {
+    const patch = { ...fields, updated_at: new Date().toISOString() }
+    if ('link_vendas' in fields) {
+      patch.link_vendas = linkCompleto(fields.link_vendas)
+      patch.link_norm = normalizarLink(patch.link_vendas)
+      const outra = ofertas.find(o => o.id !== id && o.link_norm === patch.link_norm)
+      if (outra) return { duplicada: outra }
+    }
+    const { data, error } = await supabase.from('rm_esteira_ofertas').update(patch).eq('id', id).select().single()
+    if (error) return { error }
+    setOfertas(prev => prev.map(o => (o.id === id ? data : o)))
+    return { data }
+  }, [ofertas])
+
+  const deleteOferta = useCallback(async id => {
+    const paths = arquivos.filter(a => a.oferta_id === id && a.path).map(a => a.path)
+    const { error } = await supabase.from('rm_esteira_ofertas').delete().eq('id', id)
+    if (error) return { error }
+    if (paths.length) supabase.storage.from(BUCKET).remove(paths).catch(() => {})
+    setOfertas(prev => prev.filter(o => o.id !== id))
+    setArquivos(prev => prev.filter(a => a.oferta_id !== id))
+    setVerificacoes(prev => prev.filter(v => v.oferta_id !== id))
+    return {}
+  }, [arquivos])
+
+  // ── Arquivos e criativos ──────────────────────────────────────────────────
+  const uploadArquivo = useCallback(async (ofertaId, file, categoria = 'arquivo', nota = '') => {
+    const nome = file.name || `print-${Date.now()}.png`
+    const path = `${user.id}/esteira/${ofertaId}/${Date.now()}-${nomeSeguro(nome)}`
+    const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined })
+    if (upErr) return { error: upErr }
+    const url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+    const { data, error } = await supabase.from('rm_esteira_arquivos')
+      .insert({ user_id: user.id, oferta_id: ofertaId, categoria, nome, url, path, mime: file.type || '', tamanho: file.size || 0, nota }).select().single()
+    if (error) { supabase.storage.from(BUCKET).remove([path]).catch(() => {}); return { error } }
+    setArquivos(prev => porData([...prev, data]))
+    return { data }
+  }, [user])
+
+  // A video/ad link (no file).
+  const addLinkCriativo = useCallback(async (ofertaId, url, nota = '') => {
+    const { data, error } = await supabase.from('rm_esteira_arquivos')
+      .insert({ user_id: user.id, oferta_id: ofertaId, categoria: 'criativo', nome: '', url: linkCompleto(url), nota }).select().single()
+    if (error) return { error }
+    setArquivos(prev => porData([...prev, data]))
+    return { data }
+  }, [user])
+
+  const updateArquivo = useCallback(async (id, fields) => {
+    const { error } = await supabase.from('rm_esteira_arquivos').update(fields).eq('id', id)
+    if (error) return { error }
+    setArquivos(prev => prev.map(a => (a.id === id ? { ...a, ...fields } : a)))
+    return {}
+  }, [])
+
+  const deleteArquivo = useCallback(async arq => {
+    const { error } = await supabase.from('rm_esteira_arquivos').delete().eq('id', arq.id)
+    if (error) return { error }
+    if (arq.path) supabase.storage.from(BUCKET).remove([arq.path]).catch(() => {})
+    setArquivos(prev => prev.filter(a => a.id !== arq.id))
+    return {}
+  }, [])
+
+  // ── Verificações ──────────────────────────────────────────────────────────
+  const addVerificacao = useCallback(async (ofertaId, fields) => {
+    const { data, error } = await supabase.from('rm_esteira_verificacoes')
+      .insert({ ...fields, oferta_id: ofertaId, user_id: user.id }).select().single()
+    if (error) return { error }
+    setVerificacoes(prev => [...prev, data])
+    return { data }
+  }, [user])
+
+  const deleteVerificacao = useCallback(async id => {
+    const { error } = await supabase.from('rm_esteira_verificacoes').delete().eq('id', id)
+    if (error) return { error }
+    setVerificacoes(prev => prev.filter(v => v.id !== id))
+    return {}
+  }, [])
+
+  return {
+    nichos, ofertas, arquivos, verificacoes, loading, semTabelas,
+    addNicho, renameNicho, deleteNicho, reorderNichos,
+    ofertaPorLink, addOferta, updateOferta, deleteOferta,
+    uploadArquivo, addLinkCriativo, updateArquivo, deleteArquivo,
+    addVerificacao, deleteVerificacao,
+  }
+}

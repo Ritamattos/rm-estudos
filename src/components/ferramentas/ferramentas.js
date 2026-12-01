@@ -3,7 +3,7 @@
 // tool screen pick it up. Components load on demand (lazy), so a new tool
 // doesn't make the rest of the app heavier.
 import { lazy } from 'react'
-import { Scissors } from 'lucide-react'
+import { Scissors, Languages } from 'lucide-react'
 
 export const FERRAMENTAS = [
   {
@@ -13,5 +13,13 @@ export const FERRAMENTAS = [
     tags: ['Áudio', 'VSL'],
     Icon: Scissors,
     Componente: lazy(() => import('./CortadorSilencio')),
+  },
+  {
+    id: 'tradutor-pdf',
+    nome: 'Tradutor de PDF',
+    descricao: 'Traduz um PDF inteiro mantendo o layout (imagens, cores, posição e tamanho dos textos), com OCR para texto em imagem. Tudo no navegador, nada é salvo.',
+    tags: ['PDF', 'Tradução', 'OCR'],
+    Icon: Languages,
+    Componente: lazy(() => import('./TradutorPdf')),
   },
 ]

@@ -1,0 +1,11 @@
+Fontes usadas pelo "Tradutor de PDF" (aba Ferramentas) para escrever o texto
+traduzido dentro do PDF, com acentos completos (ç, ñ, ü, ß, ã, é).
+
+Todas vêm do Google Fonts e são distribuídas sob a SIL Open Font License 1.1
+(https://openfontlicense.org), que permite usar, embutir em documentos e
+redistribuir junto com software:
+
+  Anton, Sansita, Bebas Neue, Montserrat, Poppins, Playfair Display, Lato,
+  Noto Sans e Noto Serif.
+
+Só são baixadas pelo navegador quando o Tradutor de PDF é usado.

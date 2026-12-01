@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { BarChart3, Megaphone } from 'lucide-react'
+import { BarChart3, Megaphone, HeartPulse } from 'lucide-react'
 import DadosSection from './DadosSection'
 import CriativosSection from './CriativosSection'
+import GestaoSection from './gestao/GestaoSection'
 import SideDrawer, { DrawerCloseButton } from './SideDrawer'
 // Same side-nav look as Atividades.
 import styles from './AtividadesSection.module.css'
@@ -12,6 +13,8 @@ import styles from './AtividadesSection.module.css'
 const SECTIONS = [
   { id: 'dados',     label: 'Dados',     icon: <BarChart3 size={15} />, render: user => <DadosSection user={user} /> },
   { id: 'criativos', label: 'Criativos', icon: <Megaphone size={15} />, render: user => <CriativosSection user={user} /> },
+  // Saúde financeira: só lê os dados de Dados/Criativos.
+  { id: 'gestao',    label: 'Gestão',    icon: <HeartPulse size={15} />, render: user => <GestaoSection user={user} /> },
 ]
 
 export default function DadosWorkspace({ user, title, navOpen = false, onCloseNav }) {

@@ -7,6 +7,29 @@ import { copiarTexto } from '../criativos/mudancas'
 import sql025 from '../../../supabase/migrations/025_esteira.sql?raw'
 import s from './Esteira.module.css'
 
+// Niche picker: tap to add or remove. The first one chosen is the main niche
+// (cover color). With `multiplo` false (migration 028 missing) it picks one.
+export function SeletorNichos({ nichos, valor, onChange, multiplo = true }) {
+  const alternar = id => {
+    if (!multiplo) return onChange(valor[0] === id ? [] : [id])
+    onChange(valor.includes(id) ? valor.filter(x => x !== id) : [...valor, id])
+  }
+  return (
+    <div className={s.nichosChips} role="group" aria-label="Nichos">
+      {nichos.map(n => {
+        const pos = valor.indexOf(n.id)
+        return (
+          <button key={n.id} type="button" aria-pressed={pos >= 0} onClick={() => alternar(n.id)}
+            className={`${s.nichoChip} ${pos >= 0 ? s.nichoChipAtivo : ''}`}
+            title={pos === 0 && valor.length > 1 ? 'Nicho principal (cor da capa)' : undefined}>
+            {pos >= 0 && <Check size={12} />} {n.nome}{pos === 0 && valor.length > 1 && <em>principal</em>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function StatusChip({ status }) {
   return <span className={`${s.status} ${s[`status_${status}`]}`}>{STATUS_LABEL[status] || status}</span>
 }

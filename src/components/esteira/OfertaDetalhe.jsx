@@ -4,10 +4,11 @@ import { ArrowLeft, Trash2, Plus, X, Archive, History, Info } from 'lucide-react
 import {
   STATUS, TIPOS_PAGINA, MOEDAS, ETAPAS_FUNIL, ETAPA_LABEL,
   linkBibliotecaAnuncios, linkSalvarArquivo, linkCopiasArquivo, dataBR, normalizarLink,
+  nichosDaOferta, camposNichos,
 } from '../../lib/esteira'
 import { parseNum, numToInput } from '../criativos/shared'
 import { hojeSP } from '../../lib/periodo'
-import { StatusChip, Estrelas, LinkAbrir } from './shared'
+import { StatusChip, Estrelas, LinkAbrir, SeletorNichos } from './shared'
 import Anotacoes from './Anotacoes'
 import Galeria from './Galeria'
 import Evolucao from './Evolucao'
@@ -222,12 +223,11 @@ export default function OfertaDetalhe({ oferta, store, verifs, aviso, onFecharAv
             <h3 className={s.painelTitulo}>Dados</h3>
             <div className={s.formGrid}>
               <Campo label="Nome" valor={o.nome} onSalvar={v => v.trim() && salvar({ nome: v.trim() })} />
-              <label className={s.campo}><span>Nicho</span>
-                <select value={o.nicho_id || ''} onChange={e => salvar({ nicho_id: e.target.value || null })}>
-                  <option value="">Sem nicho</option>
-                  {store.nichos.map(n => <option key={n.id} value={n.id}>{n.nome}</option>)}
-                </select>
-              </label>
+              <div className={`${s.campo} ${s.spanTudo}`}>
+                <span>{store.semNichosExtra ? 'Nicho' : 'Nichos · pode marcar mais de um'}</span>
+                <SeletorNichos nichos={store.nichos} valor={nichosDaOferta(o)} multiplo={!store.semNichosExtra}
+                  onChange={ids => salvar(camposNichos(ids, !store.semNichosExtra))} />
+              </div>
               <label className={s.campo}><span>Status</span>
                 <select value={o.status} onChange={e => salvar({ status: e.target.value })}>{STATUS.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
               </label>

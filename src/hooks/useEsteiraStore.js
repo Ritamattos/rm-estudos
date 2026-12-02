@@ -3,7 +3,7 @@
 // rm-files bucket under <user id>/esteira/<offer id>/.
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
-import { NICHOS_PADRAO, normalizarLink, linkCompleto } from '../lib/esteira'
+import { NICHOS_PADRAO, normalizarLink, linkCompleto, nichosDaOferta, camposNichos } from '../lib/esteira'
 import { miniatura } from '../lib/esteiraCapa'
 
 const BUCKET = 'rm-files'
@@ -23,21 +23,24 @@ export function useEsteiraStore(user) {
   const [loading, setLoading] = useState(true)
   const [semTabelas, setSemTabelas] = useState(false)
   const [semCapa, setSemCapa] = useState(false) // migration 026 missing (cover_path / cover_source)
+  const [semNichosExtra, setSemNichosExtra] = useState(false) // migration 028 missing (nichos_extra)
   const ofertasRef = useRef([])
   const semeando = useRef(false)
 
   const load = useCallback(async () => {
-    const [n, o, a, v, probe] = await Promise.all([
+    const [n, o, a, v, probe, probeNichos] = await Promise.all([
       supabase.from('rm_esteira_nichos').select('*').eq('user_id', user.id).order('ordem').order('created_at'),
       supabase.from('rm_esteira_ofertas').select('*').eq('user_id', user.id),
       supabase.from('rm_esteira_arquivos').select('*').eq('user_id', user.id),
       supabase.from('rm_esteira_verificacoes').select('*').eq('user_id', user.id),
       supabase.from('rm_esteira_ofertas').select('id, cover_path, cover_source').limit(1),
+      supabase.from('rm_esteira_ofertas').select('id, nichos_extra').limit(1),
     ])
     const erro = [n, o, a, v].find(r => r.error)
     if (erro) console.warn('[esteira]', erro.error.message)
     setSemTabelas(!!erro)
     setSemCapa(!erro && !!probe.error)
+    setSemNichosExtra(!erro && !!probeNichos.error)
     let lista = n.data || []
     // First visit: create the default niches once.
     if (!n.error && lista.length === 0 && !semeando.current) {
@@ -74,14 +77,19 @@ export function useEsteiraStore(user) {
     return {}
   }, [])
 
-  // Offers of a deleted niche stay, without niche ("on delete set null").
+  // Offers of a deleted niche stay, with their other niches (the next one
+  // becomes the main); with no other niche they stay without niche.
   const deleteNicho = useCallback(async id => {
+    const afetadas = ofertas.filter(o => nichosDaOferta(o).includes(id))
+      .map(o => ({ id: o.id, campos: camposNichos(nichosDaOferta(o).filter(x => x !== id), !semNichosExtra) }))
+    await Promise.all(afetadas.map(a => supabase.from('rm_esteira_ofertas').update(a.campos).eq('id', a.id)))
     const { error } = await supabase.from('rm_esteira_nichos').delete().eq('id', id)
     if (error) return { error }
+    const porId = new Map(afetadas.map(a => [a.id, a.campos]))
     setNichos(prev => prev.filter(n => n.id !== id))
-    setOfertas(prev => prev.map(o => (o.nicho_id === id ? { ...o, nicho_id: null } : o)))
+    setOfertas(prev => prev.map(o => (porId.has(o.id) ? { ...o, ...porId.get(o.id) } : o)))
     return {}
-  }, [])
+  }, [ofertas, semNichosExtra])
 
   const reorderNichos = useCallback(async ids => {
     setNichos(prev => ids.map((id, i) => ({ ...prev.find(n => n.id === id), ordem: i })))
@@ -247,7 +255,7 @@ export function useEsteiraStore(user) {
   }, [])
 
   return {
-    nichos, ofertas, arquivos, verificacoes, loading, semTabelas, semCapa,
+    nichos, ofertas, arquivos, verificacoes, loading, semTabelas, semCapa, semNichosExtra,
     addNicho, renameNicho, deleteNicho, reorderNichos,
     ofertaPorLink, addOferta, updateOferta, deleteOferta,
     uploadArquivo, addLinkCriativo, updateArquivo, deleteArquivo, baixarArquivo,

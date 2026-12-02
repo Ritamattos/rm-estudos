@@ -7,13 +7,14 @@ import { useDragReorder } from '../../hooks/useDragReorder'
 import { useEsteiraStore } from '../../hooks/useEsteiraStore'
 import {
   STATUS, TIPOS_PAGINA, TIPO_PAGINA_LABEL, FILTRO_TEMPO, ORDENS,
-  filtrarOfertas, ordenarOfertas, ordenarVerif, tendencia, semVerificar,
+  filtrarOfertas, ordenarOfertas, ordenarVerif, tendencia, semVerificar, nichosDaOferta,
 } from '../../lib/esteira'
 import { hojeSP } from '../../lib/periodo'
 import { StatusChip, Estrelas, AvisoMigracao, Tendencia } from './shared'
 import NovaOferta from './NovaOferta'
 import { Capa, AtivaBadge, TrocarCapa, BotaoTrocarCapa } from './Capa'
 import sql026 from '../../../supabase/migrations/026_esteira_capa.sql?raw'
+import sql028 from '../../../supabase/migrations/028_esteira_varios_nichos.sql?raw'
 import OfertaDetalhe from './OfertaDetalhe'
 import PaginaSalva from './PaginaSalva'
 import s from './Esteira.module.css'
@@ -52,9 +53,18 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
   }, [store.verificacoes])
   const ultimaVerif = id => ordenarVerif(verifPorOferta.get(id) || []).at(-1)
   const nomeNicho = id => store.nichos.find(n => n.id === id)?.nome || 'Sem nicho'
+  // Every niche of the offer, e.g. "Culinária + Renda extra".
+  const nomesNichos = o => {
+    const nomes = nichosDaOferta(o).map(id => store.nichos.find(n => n.id === id)?.nome).filter(Boolean)
+    return nomes.length ? nomes.join(' + ') : 'Sem nicho'
+  }
   const contagem = useMemo(() => {
     const c = {}
-    for (const o of store.ofertas) c[o.nicho_id] = (c[o.nicho_id] || 0) + 1
+    for (const o of store.ofertas) {
+      const ids = nichosDaOferta(o)
+      if (!ids.length) c.null = (c.null || 0) + 1
+      for (const id of ids) c[id] = (c[id] || 0) + 1
+    }
     return c
   }, [store.ofertas])
 
@@ -78,7 +88,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
   async function excluirNicho(n) {
     setMenu(null)
     const qtd = contagem[n.id] || 0
-    if (!confirm(`Excluir o nicho "${n.nome}"?${qtd ? ` As ${qtd} oferta(s) dele continuam salvas, sem nicho.` : ''}`)) return
+    if (!confirm(`Excluir o nicho "${n.nome}"?${qtd ? ` As ${qtd} oferta(s) dele continuam salvas, com os outros nichos que tiverem (ou sem nicho).` : ''}`)) return
     await store.deleteNicho(n.id)
     if (nicho === n.id) setNicho('')
   }
@@ -156,6 +166,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
             <div className={s.conteudo}>
               {store.semTabelas && <AvisoMigracao />}
               {!store.semTabelas && store.semCapa && <AvisoMigracao numero="026" sql={sql026} texto="Sem ela a capa escolhida por você ainda funciona, mas fica sem o registro de origem." />}
+              {!store.semTabelas && store.semNichosExtra && <AvisoMigracao numero="028" sql={sql028} texto="Sem ela cada oferta só pode ter um nicho." />}
 
               <div className={s.filtros}>
                 <label className={s.busca}><Search size={15} /><input value={f.busca} onChange={e => setF(p => ({ ...p, busca: e.target.value }))} placeholder="Buscar por nome ou link" aria-label="Buscar" /></label>
@@ -192,7 +203,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
                         <span className={s.cardCorpo}>
                           <span className={s.cardTopo}><StatusChip status={o.status} /><Estrelas valor={o.nota} size={12} /></span>
                           <strong className={s.cardNome}>{o.nome}</strong>
-                          <span className={s.cardNicho}>{nomeNicho(o.nicho_id)}{o.tipo_pagina ? ` · ${TIPO_PAGINA_LABEL[o.tipo_pagina]}` : ''}{o.pais ? ` · ${o.pais}` : ''}</span>
+                          <span className={s.cardNicho}>{nomesNichos(o)}{o.tipo_pagina ? ` · ${TIPO_PAGINA_LABEL[o.tipo_pagina]}` : ''}{o.pais ? ` · ${o.pais}` : ''}</span>
                           <span className={s.cardInfo}>
                             <AtivaBadge oferta={o} />
                             {ult && <span><Megaphone size={12} /> {ult.anuncios_ativos} anúncio{ult.anuncios_ativos === 1 ? '' : 's'} <Tendencia t={tendencia(vs)} /></span>}
@@ -217,7 +228,7 @@ export default function EsteiraSection({ user, navOpen = false, onCloseNav }) {
                         return (
                           <tr key={o.id} onClick={() => abrir(o.id)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') abrir(o.id) }}>
                             <td><strong>{o.nome}</strong>{atraso && <small className={s.atraso}>sem verificar há {atraso} dias</small>}<span className={s.tabelaPagina}><PaginaSalva oferta={o} store={store} compacto /></span></td>
-                            <td>{nomeNicho(o.nicho_id)}</td>
+                            <td>{nomesNichos(o)}</td>
                             <td><StatusChip status={o.status} /></td>
                             <td className={ordem === 'antiga' || f.tempo ? s.colDestaque : ''}><AtivaBadge oferta={o} /></td>
                             <td className={s.num}>{ult ? <>{ult.anuncios_ativos} <Tendencia t={tendencia(vs)} /></> : '—'}</td>

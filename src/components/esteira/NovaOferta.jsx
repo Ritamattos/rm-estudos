@@ -3,14 +3,14 @@
 import { useState, useMemo } from 'react'
 import { ChevronDown, X } from 'lucide-react'
 import Modal from '../Modal'
-import { STATUS, TIPOS_PAGINA, MOEDAS, MAX_BYTES, tamanhoTxt } from '../../lib/esteira'
+import { STATUS, TIPOS_PAGINA, MOEDAS, MAX_BYTES, tamanhoTxt, camposNichos } from '../../lib/esteira'
 import { parseNum } from '../criativos/shared'
-import { useColarPrint, SoltarArquivos, Estrelas } from './shared'
+import { useColarPrint, SoltarArquivos, Estrelas, SeletorNichos } from './shared'
 import s from './Esteira.module.css'
 
 export default function NovaOferta({ store, nichoPadrao, onClose, onCriada, onDuplicada }) {
   const [f, setF] = useState({
-    nome: '', nicho_id: nichoPadrao || store.nichos[0]?.id || '', link_vendas: '',
+    nome: '', nichos: nichoPadrao ? [nichoPadrao] : [], link_vendas: '',
     status: 'para_analisar', pais: '', idioma: '', tipo_pagina: '', ticket: '', moeda: 'BRL',
     checkout_plataforma: '', origem: '', nota: null, tags: '',
   })
@@ -31,7 +31,7 @@ export default function NovaOferta({ store, nichoPadrao, onClose, onCriada, onDu
   async function salvar() {
     if (salvando) return
     if (!f.nome.trim()) return setErro('Digite o nome da oferta.')
-    if (!f.nicho_id) return setErro('Escolha o nicho.')
+    if (!f.nichos.length) return setErro('Escolha pelo menos um nicho.')
     if (!f.link_vendas.trim()) return setErro('Cole o link da página de vendas.')
     if (duplicada) { onDuplicada(duplicada); return }
     const ticket = f.ticket.trim() ? parseNum(f.ticket) : null
@@ -39,7 +39,7 @@ export default function NovaOferta({ store, nichoPadrao, onClose, onCriada, onDu
     setSalvando(true)
     setErro(null)
     const res = await store.addOferta({
-      nome: f.nome.trim(), nicho_id: f.nicho_id, link_vendas: f.link_vendas.trim(),
+      nome: f.nome.trim(), ...camposNichos(f.nichos, !store.semNichosExtra), link_vendas: f.link_vendas.trim(),
       status: f.status, pais: f.pais.trim().toUpperCase(), idioma: f.idioma.trim(), tipo_pagina: f.tipo_pagina,
       ticket, moeda: f.moeda, checkout_plataforma: f.checkout_plataforma.trim(), origem: f.origem.trim(), nota: f.nota,
       tags: f.tags.split(',').map(t => t.trim()).filter(Boolean),
@@ -59,11 +59,11 @@ export default function NovaOferta({ store, nichoPadrao, onClose, onCriada, onDu
     <Modal title="Nova oferta" onClose={onClose} onSave={salvar} saveLabel={salvando ? 'Salvando…' : 'Salvar oferta'}>
       <div className={s.formCol}>
         <label className={s.campo}><span>Nome *</span><input autoFocus value={f.nome} onChange={set('nome')} placeholder="Ex: Baralho do Casal" /></label>
-        <label className={s.campo}><span>Nicho *</span>
-          <select value={f.nicho_id} onChange={set('nicho_id')}>
-            {store.nichos.map(n => <option key={n.id} value={n.id}>{n.nome}</option>)}
-          </select>
-        </label>
+        <div className={s.campo}>
+          <span>{store.semNichosExtra ? 'Nicho *' : 'Nichos * · pode marcar mais de um'}</span>
+          <SeletorNichos nichos={store.nichos} valor={f.nichos} multiplo={!store.semNichosExtra}
+            onChange={nichos => setF(p => ({ ...p, nichos }))} />
+        </div>
         <label className={s.campo}><span>Link da página de vendas *</span>
           <input inputMode="url" value={f.link_vendas} onChange={set('link_vendas')} placeholder="https://..." />
         </label>

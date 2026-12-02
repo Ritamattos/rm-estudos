@@ -167,8 +167,19 @@
 .formCol { display: flex; flex-direction: column; gap: 12px; }
 .formGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 12px; }
 .span2 { grid-column: span 2; }
+.spanTudo { grid-column: 1 / -1; }
 .campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: var(--text2); min-width: 0; }
 .campo input, .campo select, .campo textarea { padding: 9px 11px; font-size: 13.5px; }
+.nichosChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nichoChip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px;
+  border: 1px solid var(--border2); background: var(--bg2); color: var(--text2);
+  border-radius: 999px; font-size: 12.5px; font-weight: 500;
+}
+.nichoChip:hover { border-color: var(--accent); color: var(--text); }
+.nichoChipAtivo { background: var(--accent); border-color: var(--accent); color: #fff; }
+.nichoChipAtivo:hover { color: #fff; }
+.nichoChip em { font-style: normal; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.8; margin-left: 2px; }
 .campoLink { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
 .campoLink > label { flex: 1; }
 .campoLink > a { padding-bottom: 10px; }

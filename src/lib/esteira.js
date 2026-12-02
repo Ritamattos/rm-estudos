@@ -9,6 +9,19 @@ export const NICHOS_PADRAO = [
   'Hobbies e artesanato', 'Desenvolvimento pessoal', 'Tecnologia e IA', 'Casa e jardim', 'Outro',
 ]
 
+// All niches of an offer: the main one (nicho_id) first, then the extra ones
+// (migration 028), without repeats.
+export function nichosDaOferta(o) {
+  return [...new Set([o?.nicho_id, ...(o?.nichos_extra || [])].filter(Boolean))]
+}
+
+// Niche ids chosen in a form → the two columns. Without migration 028 only
+// the first niche is saved.
+export function camposNichos(ids, comExtra = true) {
+  const [principal = null, ...resto] = ids
+  return comExtra ? { nicho_id: principal, nichos_extra: resto } : { nicho_id: principal }
+}
+
 // Colors live in Esteira.module.css (status_<id>), one shade per theme.
 export const STATUS = [
   { id: 'para_analisar', label: 'Para analisar' },
@@ -190,7 +203,7 @@ const semAcento = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').
 export function filtrarOfertas(ofertas, f, ctx) {
   const busca = semAcento(f.busca).trim()
   return ofertas.filter(o => {
-    if (f.nicho && o.nicho_id !== f.nicho) return false
+    if (f.nicho && !nichosDaOferta(o).includes(f.nicho)) return false
     if (busca && !semAcento(o.nome).includes(busca) && !semAcento(o.link_vendas).includes(busca)) return false
     if (f.status && o.status !== f.status) return false
     if (f.pais && o.pais !== f.pais) return false

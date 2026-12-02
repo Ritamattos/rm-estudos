@@ -1,15 +1,20 @@
 // Publicador — conversa com as APIs OFICIAIS da Meta (nada além disso):
-//   Instagram API with Instagram Login → graph.instagram.com
+//   Instagram API with Unified Login   → graph.facebook.com
 //   Páginas do Facebook (Graph API)    → graph.facebook.com
+//   (contas antigas, conectadas pelo "Instagram Login", têm token que começa
+//    com "IG" e continuam em graph.instagram.com)
 // Fluxo do Instagram: cria o container (/media) → confere status_code →
 // publica (/media_publish). Vídeo (Reels/Story) pode levar minutos para
 // processar: devolve { estado: 'processando' } e o robô continua na rodada
 // seguinte, sem criar outro container.
 // JS puro (sem Deno/npm) para rodar nas Edge Functions e nos testes em Node.
 
-export const VERSAO_PADRAO = 'v24.0'
+export const VERSAO_PADRAO = 'v27.0'
 const IG = v => `https://graph.instagram.com/${v}`
 const FB = v => `https://graph.facebook.com/${v}`
+// Instagram Login tokens start with "IG"; Unified Login (Facebook) tokens don't.
+export const tokenInstagramLogin = token => /^IG/.test(String(token || ''))
+const igBase = (v, token) => (tokenInstagramLogin(token) ? IG(v) : FB(v))
 
 export const TIPOS_IG = ['foto', 'carrossel', 'reels', 'story_foto', 'story_video']
 export const TIPOS_FB = ['fb_foto', 'fb_video', 'fb_texto']
@@ -95,7 +100,7 @@ const esperar = ms => new Promise(r => setTimeout(r, ms))
 // ── Instagram ───────────────────────────────────────────────────────────────
 // Limite oficial: quantos posts a conta já publicou pela API nas últimas 24 h.
 export async function limiteInstagram({ conta, token, fetchFn = fetch, versao = VERSAO_PADRAO }) {
-  const d = await chamar(fetchFn, IG(versao), `${conta.ext_id}/content_publishing_limit`, { params: { fields: 'quota_usage,config' }, token })
+  const d = await chamar(fetchFn, igBase(versao, token), `${conta.ext_id}/content_publishing_limit`, { params: { fields: 'quota_usage,config' }, token })
   const item = Array.isArray(d?.data) ? d.data[0] : d
   const uso = Number(item?.quota_usage ?? 0)
   const total = Number(item?.config?.quota_total ?? 100)
@@ -103,7 +108,7 @@ export async function limiteInstagram({ conta, token, fetchFn = fetch, versao = 
 }
 
 async function statusContainer(fetchFn, versao, id, token) {
-  const d = await chamar(fetchFn, IG(versao), id, { params: { fields: 'status_code,status' }, token })
+  const d = await chamar(fetchFn, igBase(versao, token), id, { params: { fields: 'status_code,status' }, token })
   return { code: d.status_code, detalhe: d.status || '' }
 }
 
@@ -125,7 +130,7 @@ async function aguardar(fetchFn, versao, id, token, esperaMs, passoMs, dormir) {
 const ehVideo = m => /^video\//.test(m.mime || '') || /\.(mp4|mov)(\?|$)/i.test(m.url || '')
 
 async function criarContainerIg(fetchFn, versao, conta, token, post, midias) {
-  const base = IG(versao)
+  const base = igBase(versao, token)
   const criar = params => chamar(fetchFn, base, `${conta.ext_id}/media`, { method: 'POST', params, token })
   const m0 = midias[0]
   switch (post.tipo) {
@@ -182,9 +187,9 @@ export async function publicar({
   const st = await aguardar(fetchFn, versao, container, token, esperaMs, passoMs, dormir)
   if (st === 'processando') return { estado: 'processando', container_id: container }
 
-  const pub = await chamar(fetchFn, IG(versao), `${conta.ext_id}/media_publish`, { method: 'POST', params: { creation_id: container }, token })
+  const pub = await chamar(fetchFn, igBase(versao, token), `${conta.ext_id}/media_publish`, { method: 'POST', params: { creation_id: container }, token })
   let permalink = ''
-  try { permalink = (await chamar(fetchFn, IG(versao), pub.id, { params: { fields: 'permalink' }, token })).permalink || '' } catch { /* published anyway */ }
+  try { permalink = (await chamar(fetchFn, igBase(versao, token), pub.id, { params: { fields: 'permalink' }, token })).permalink || '' } catch { /* published anyway */ }
   return { estado: 'publicado', ext_post_id: pub.id, permalink, container_id: container }
 }
 
@@ -212,15 +217,23 @@ async function publicarFacebook({ conta, token, post, midias, fetchFn, versao })
 }
 
 // ── Login / tokens ──────────────────────────────────────────────────────────
-export const ESCOPOS_IG = ['instagram_business_basic', 'instagram_business_content_publish']
+// Instagram (Unified Login): the permissions are NOT sent in the URL; they
+// come from the configuration (config_id) made in the App Dashboard, and use
+// the instagram_* names (instagram_business_* are only for the old
+// "Instagram Login"). Listed here for the guide.
+export const ESCOPOS_IG = ['instagram_basic', 'instagram_content_publish']
 export const ESCOPOS_FB = ['pages_show_list', 'pages_manage_posts', 'pages_read_engagement']
 
-export function urlLoginInstagram({ appId, redirectUri, state }) {
+// Instagram API with Unified Login (Facebook Login for Business with a
+// system-user configuration): connects an Instagram professional account
+// without a Facebook Page. override_default_response_type is required for
+// system-user (BISU) configurations.
+export function urlLoginInstagram({ appId, configId, redirectUri, state }) {
   const p = new URLSearchParams({
-    enable_fb_login: '0', force_authentication: '1', client_id: appId, redirect_uri: redirectUri,
-    response_type: 'code', scope: ESCOPOS_IG.join(','), state,
+    client_id: appId, config_id: configId, redirect_uri: redirectUri,
+    response_type: 'code', override_default_response_type: 'true', state,
   })
-  return `https://www.instagram.com/oauth/authorize?${p}`
+  return `https://www.facebook.com/dialog/oauth?${p}`
 }
 
 // Facebook Login for Business: with a configuration (config_id) when there
@@ -241,25 +254,49 @@ async function json(res) {
   return d
 }
 
-// code → long-lived Instagram token (~60 days) + profile.
-export async function trocarCodigoInstagram({ code, appId, appSecret, redirectUri, fetchFn = fetch, versao = VERSAO_PADRAO }) {
-  const curto = await json(await fetchFn('https://api.instagram.com/oauth/access_token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: appId, client_secret: appSecret, grant_type: 'authorization_code', redirect_uri: redirectUri, code }).toString(),
-  }))
-  const tokenCurto = curto.access_token || curto.data?.[0]?.access_token
-  const longo = await json(await fetchFn(`https://graph.instagram.com/access_token?${new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: appSecret, access_token: tokenCurto })}`))
-  const perfil = await json(await fetchFn(`${IG(versao)}/me?${new URLSearchParams({ fields: 'user_id,username,name,account_type,profile_picture_url', access_token: longo.access_token })}`))
-  return {
-    token: longo.access_token,
-    expiraEm: new Date(Date.now() + (Number(longo.expires_in) || 5184000) * 1000).toISOString(),
-    perfil: {
-      ext_id: String(perfil.user_id || perfil.id),
-      username: perfil.username || '', nome: perfil.name || '',
-      foto_url: perfil.profile_picture_url || '', tipo_conta: perfil.account_type || '',
-    },
+// When the token stops working (null = never). Uses the app token
+// ("appId|appSecret"); if Meta doesn't answer, assumes it doesn't expire.
+export async function validadeToken({ token, appId, appSecret, fetchFn = fetch, versao = VERSAO_PADRAO }) {
+  try {
+    const d = await json(await fetchFn(`${FB(versao)}/debug_token?${new URLSearchParams({ input_token: token, access_token: `${appId}|${appSecret}` })}`))
+    const exp = Number(d.data?.expires_at || 0)
+    return exp > 0 ? new Date(exp * 1000).toISOString() : null
+  } catch {
+    return null
   }
+}
+
+// Unified Login: code → Business Integration System User token (by default
+// it never expires) → the Instagram accounts shared in the login.
+// Everything on graph.facebook.com.
+export async function trocarCodigoInstagram({ code, appId, appSecret, redirectUri, fetchFn = fetch, versao = VERSAO_PADRAO }) {
+  const base = FB(versao)
+  const t = await json(await fetchFn(`${base}/oauth/access_token?${new URLSearchParams({ client_id: appId, client_secret: appSecret, redirect_uri: redirectUri, code })}`))
+  const token = t.access_token
+  if (!token) throw new ErroMeta('A Meta não devolveu o acesso.', { tipo: 'token' })
+  const expiraEm = await validadeToken({ token, appId, appSecret, fetchFn, versao })
+
+  const contas = []
+  let url = `${base}/me/assigned_instagram_accounts?${new URLSearchParams({ fields: 'id,username', limit: '100', access_token: token })}`
+  for (let i = 0; url && i < 10; i++) {
+    const d = await json(await fetchFn(url))
+    for (const a of d.data || []) {
+      let perfil = {}
+      try { perfil = await chamar(fetchFn, base, a.id, { params: { fields: 'username,name,profile_picture_url' }, token }) } catch { /* the id is enough */ }
+      contas.push({
+        ext_id: String(a.id),
+        username: perfil.username || a.username || '', nome: perfil.name || '',
+        foto_url: perfil.profile_picture_url || '', tipo_conta: '',
+      })
+    }
+    url = d.paging?.next || ''
+  }
+  return { token, expiraEm, contas }
+}
+
+// Checks an Instagram account still answers with the saved token.
+export async function checarInstagram({ conta, token, fetchFn = fetch, versao = VERSAO_PADRAO }) {
+  return chamar(fetchFn, igBase(versao, token), conta.ext_id, { params: { fields: 'id,username' }, token })
 }
 
 // Renews a long-lived Instagram token (it must be at least 24 h old).

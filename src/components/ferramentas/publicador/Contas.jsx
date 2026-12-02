@@ -138,7 +138,7 @@ export default function Contas({ contas, posts, store, config, onMsg }) {
         <p className={s.muted}>Usa só o login oficial da Meta. O app nunca vê sua senha, e o acesso fica guardado só no servidor.</p>
         {config && (!config.instagram || !config.facebook || !config.robo) && (
           <div style={{ marginTop: 8 }}><Aviso>
-            Falta configurar no Supabase: {[!config.instagram && 'segredos do Instagram', !config.facebook && 'segredos do Facebook', !config.robo && 'PUBLICADOR_CRON_SECRET (robô)'].filter(Boolean).join(', ')}. Veja a aba Guia.
+            Falta configurar no Supabase: {[!config.instagram && 'META_APP_ID, META_APP_SECRET e META_IG_CONFIG_ID (Instagram)', !config.facebook && 'segredos do Facebook', !config.robo && 'PUBLICADOR_CRON_SECRET (robô)'].filter(Boolean).join(', ')}. Veja a aba Guia.
           </Aviso></div>
         )}
         {config === false && <div style={{ marginTop: 8 }}><Aviso>A função publicador-api ainda não respondeu (deploy pendente?). Veja a aba Guia.</Aviso></div>}

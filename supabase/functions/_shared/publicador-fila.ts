@@ -3,12 +3,29 @@
 // é o único que lê rm_pub_tokens.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import {
-  publicar, ErroMeta, VERSAO_PADRAO, renovarTokenInstagram, checarPagina,
+  publicar, ErroMeta, VERSAO_PADRAO, renovarTokenInstagram, checarPagina, checarInstagram, tokenInstagramLogin,
 } from './publicador-meta.js'
 
 export const BUCKET = 'rm-publicador'
 export const APP_URL = () => (Deno.env.get('APP_URL') || 'https://rm-estudos.vercel.app').replace(/\/$/, '')
 export const versaoGraph = () => Deno.env.get('META_GRAPH_VERSION') || VERSAO_PADRAO
+
+// One Meta app ("RM Publicador"): a single ID and secret for Instagram and
+// Facebook. Instagram (Unified Login) also needs its configuration ID.
+// META_FB_APP_ID / META_FB_APP_SECRET still win for Facebook when set, so an
+// older setup keeps working.
+export function credenciaisMeta(plataforma: 'instagram' | 'facebook') {
+  const env = (k: string) => Deno.env.get(k) || ''
+  if (plataforma === 'facebook') {
+    return {
+      appId: env('META_FB_APP_ID') || env('META_APP_ID'),
+      appSecret: env('META_FB_APP_SECRET') || env('META_APP_SECRET'),
+      configId: env('META_FB_CONFIG_ID'),
+    }
+  }
+  return { appId: env('META_APP_ID'), appSecret: env('META_APP_SECRET'), configId: env('META_IG_CONFIG_ID') }
+}
+
 const MAX_TENTATIVAS = 2 // novas tentativas depois da 1ª
 const TEMPO_MAX_MS = 95_000 // a função tem ~150 s no plano gratuito
 
@@ -106,7 +123,8 @@ export async function processarPost(db: Db, post: any, esperaMs = 25_000) {
   const { data: midias } = await db.from('rm_pub_midias').select('*').eq('post_id', post.id).order('ordem')
 
   try {
-    const r = await publicar({ conta, token: tk.access_token, post, midias: midias || [], versao: versaoGraph(), esperaMs })
+    // deno-lint-ignore no-explicit-any
+    const r: any = await publicar({ conta, token: tk.access_token, post, midias: midias || [], versao: versaoGraph(), esperaMs })
     if (r.estado === 'processando') {
       await db.from('rm_pub_posts').update({
         container_id: r.container_id, container_criado_em: post.container_criado_em || agoraIso(),
@@ -228,6 +246,21 @@ export async function renovarConta(db: Db, conta: any, forcar = false) {
   try {
     if (conta.plataforma === 'facebook') {
       await checarPagina({ conta, token: tk.access_token, versao: versaoGraph() })
+      if (conta.status === 'erro' || conta.status === 'vencendo') await db.from('rm_pub_contas').update({ status: 'ativa', ultimo_erro: '' }).eq('id', conta.id)
+      return { ok: true }
+    }
+    // Unified Login: the system-user token has no refresh. It usually never
+    // expires; just check it still works. If it does expire soon, the only
+    // way out is connecting again.
+    if (!tokenInstagramLogin(tk.access_token)) {
+      await checarInstagram({ conta, token: tk.access_token, versao: versaoGraph() })
+      const resta = tk.expira_em ? Date.parse(tk.expira_em) - Date.now() : Infinity
+      if (resta < 15 * 86400000) {
+        const dias = Math.max(0, Math.floor(resta / 86400000))
+        const msg = `O acesso vence em ${dias} dia(s) e não renova sozinho. Reconecte a conta.`
+        await db.from('rm_pub_contas').update({ status: resta <= 0 ? 'erro' : 'vencendo', ultimo_erro: msg, ultimo_erro_em: agoraIso() }).eq('id', conta.id)
+        return { ok: false, motivo: msg }
+      }
       if (conta.status === 'erro' || conta.status === 'vencendo') await db.from('rm_pub_contas').update({ status: 'ativa', ultimo_erro: '' }).eq('id', conta.id)
       return { ok: true }
     }

@@ -4,7 +4,7 @@
 // tokens em rm_pub_fb_pendentes (só o servidor lê). O app então mostra as
 // páginas (sem tokens) para você escolher quais conectar.
 // Deploy SEM verificação de JWT: quem chega aqui é o redirecionamento da Meta.
-import { clienteAdmin, APP_URL, versaoGraph } from '../_shared/publicador-fila.ts'
+import { clienteAdmin, APP_URL, versaoGraph, credenciaisMeta } from '../_shared/publicador-fila.ts'
 import { paginasFacebook } from '../_shared/publicador-meta.js'
 
 const voltar = (params: Record<string, string>) =>
@@ -29,7 +29,7 @@ Deno.serve(async req => {
   try {
     const paginas = await paginasFacebook({
       code,
-      appId: Deno.env.get('META_FB_APP_ID')!, appSecret: Deno.env.get('META_FB_APP_SECRET')!,
+      ...credenciaisMeta('facebook'),
       redirectUri: `${Deno.env.get('SUPABASE_URL')}/functions/v1/fb-oauth-callback`,
       versao: versaoGraph(),
     })

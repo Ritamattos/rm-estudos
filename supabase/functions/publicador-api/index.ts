@@ -9,7 +9,7 @@
 //   publicar-agora  → publica um post agendado na hora
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
-import { clienteAdmin, rodarFila, renovarConta, registrar, versaoGraph } from '../_shared/publicador-fila.ts'
+import { clienteAdmin, rodarFila, renovarConta, registrar, versaoGraph, credenciaisMeta } from '../_shared/publicador-fila.ts'
 import { urlLoginInstagram, urlLoginFacebook } from '../_shared/publicador-meta.js'
 
 const resposta = (corpo: unknown, status = 200) =>
@@ -43,23 +43,28 @@ Deno.serve(async req => {
 
   try {
     switch (corpo.acao) {
-      case 'config':
+      case 'config': {
+        const ig = credenciaisMeta('instagram'), fb = credenciaisMeta('facebook')
         return resposta({
-          instagram: !!(env('META_IG_APP_ID') && env('META_IG_APP_SECRET')),
-          facebook: !!(env('META_FB_APP_ID') && env('META_FB_APP_SECRET')),
+          instagram: !!(ig.appId && ig.appSecret && ig.configId),
+          facebook: !!(fb.appId && fb.appSecret),
           robo: env('PUBLICADOR_CRON_SECRET').length >= 16,
         })
+      }
 
       case 'oauth-url': {
         const plataforma = corpo.plataforma === 'facebook' ? 'facebook' : 'instagram'
-        const appId = env(plataforma === 'instagram' ? 'META_IG_APP_ID' : 'META_FB_APP_ID')
-        if (!appId) return resposta({ erro: `Falta o segredo ${plataforma === 'instagram' ? 'META_IG_APP_ID' : 'META_FB_APP_ID'} no Supabase (veja o guia).` }, 400)
+        const cred = credenciaisMeta(plataforma)
+        const falta = plataforma === 'instagram'
+          ? [!cred.appId && 'META_APP_ID', !cred.appSecret && 'META_APP_SECRET', !cred.configId && 'META_IG_CONFIG_ID'].filter(Boolean)
+          : [!cred.appId && 'META_APP_ID', !cred.appSecret && 'META_APP_SECRET'].filter(Boolean)
+        if (falta.length) return resposta({ erro: `Falta no Supabase: ${falta.join(', ')} (veja o Guia).` }, 400)
         const state = novoState()
         const { error } = await db.from('rm_pub_oauth_estados').insert({ state, user_id: user.id, plataforma })
         if (error) return resposta({ erro: 'Não deu para iniciar o login. Confira se a migration 027 foi rodada.' }, 500)
         const url = plataforma === 'instagram'
-          ? urlLoginInstagram({ appId, redirectUri: `${base}/functions/v1/ig-oauth-callback`, state })
-          : urlLoginFacebook({ appId, redirectUri: `${base}/functions/v1/fb-oauth-callback`, state, configId: env('META_FB_CONFIG_ID'), versao: versaoGraph() })
+          ? urlLoginInstagram({ appId: cred.appId, configId: cred.configId, redirectUri: `${base}/functions/v1/ig-oauth-callback`, state })
+          : urlLoginFacebook({ appId: cred.appId, redirectUri: `${base}/functions/v1/fb-oauth-callback`, state, configId: cred.configId, versao: versaoGraph() })
         return resposta({ url })
       }
 

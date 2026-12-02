@@ -1,7 +1,10 @@
 // Publicador — renovação diária dos acessos (pg_cron, cabeçalho x-cron-secret).
-// Instagram: o token de longa duração vale ~60 dias; renova quando faltam
-// menos de 15. Se falhar, a conta fica "vencendo" (ou "erro" se já venceu) e
-// o app avisa. Páginas do Facebook: só confere se o acesso ainda funciona.
+// Instagram (login unificado): o token de usuário do sistema não tem
+// renovação e normalmente não vence; só confere se ainda funciona e avisa
+// quando faltam menos de 15 dias para vencer (aí é preciso reconectar).
+// Contas antigas (token "IG…", ~60 dias) ainda são renovadas como antes.
+// Se falhar, a conta fica "vencendo" (ou "erro" se já venceu) e o app avisa.
+// Páginas do Facebook: só confere se o acesso ainda funciona.
 import { clienteAdmin, cronAutorizado, renovarConta } from '../_shared/publicador-fila.ts'
 
 const JSON_H = { 'Content-Type': 'application/json' }

@@ -73,26 +73,46 @@ export default function Guia({ sql027 }) {
 
       <div className={`${s.card} ${s.passos}`}>
         <div className={s.passo}>
-          <h4>Criar o app na Meta</h4>
+          <h4>Configurar o app “RM Publicador” na Meta (Instagram com login unificado)</h4>
+          <p className={s.muted}>O app usa a <strong>API do Instagram com login unificado</strong> (Instagram API with Unified Login). O login passa pelo Facebook, mas <strong>não precisa de página do Facebook</strong>. A opção antiga “API com login do Instagram” não existe para apps novos.</p>
           <ol>
-            <li>Entre em <strong>developers.facebook.com</strong> › Meus apps › <strong>Criar app</strong>. Tipo: <em>Empresa</em> (Business). Pode deixar em <strong>modo de desenvolvimento</strong> (uso pessoal não precisa de revisão da Meta).</li>
-            <li><strong>Instagram:</strong> adicione o caso de uso “Gerenciar mensagens e conteúdo no Instagram” › <strong>API setup with Instagram login</strong>. Ali aparecem o <em>Instagram app ID</em> e o <em>Instagram app secret</em> (são diferentes do ID do app do Facebook).</li>
-            <li>Na mesma tela, em <strong>Set up Instagram business login</strong> › Business login settings › <strong>OAuth redirect URIs</strong>, cole:
+            <li>Em <strong>developers.facebook.com</strong> › Meus apps › <strong>RM Publicador</strong>, confira se o app pertence a um <strong>portfólio empresarial</strong> (Configurações do app › Básico). Sem isso a opção de login unificado não aparece.</li>
+            <li>Vá em <strong>Casos de uso</strong> › <em>Gerenciar mensagens e conteúdo no Instagram</em> › <strong>Personalizar</strong> › aba <strong>API setup with Unified login</strong> (configuração da API com login unificado).</li>
+            <li>Em <strong>Configure your app</strong> (Configurar o app), toque em <strong>Create new configuration</strong> (Criar configuração):
+              <ul>
+                <li>Tipo de token: <strong>System-user access token</strong> (token de usuário do sistema). Se pedir a validade, escolha <strong>Nunca</strong> (Never).</li>
+                <li><strong>Edit permissions</strong> (Editar permissões): deixe marcadas <code>instagram_basic</code> e <code>instagram_content_publish</code>. Não adicione permissões <code>pages_*</code>.</li>
+                <li>Ativo: <strong>conta do Instagram</strong> (a conta de anúncios pode ser pulada).</li>
+                <li>Toque em <strong>Use this configuration</strong> (Usar esta configuração).</li>
+              </ul>
+            </li>
+            <li>Ainda nessa tela, no campo <strong>Redirect URL</strong> (URL de redirecionamento), cole <strong>exatamente</strong> esta URL e toque em <strong>Save</strong> (Salvar):
               <Cod>{URL_IG}</Cod></li>
-            <li><strong>Facebook:</strong> adicione o produto <strong>Facebook Login for Business</strong>. Em Configurações › <strong>Valid OAuth Redirect URIs</strong>, cole:
-              <Cod>{URL_FB}</Cod>
-              (Opcional) Em Configurações do login, crie uma <em>configuração</em> com as permissões pages_show_list, pages_manage_posts e pages_read_engagement e guarde o <em>Configuration ID</em>.</li>
-            <li>O ID e a chave secreta do app do Facebook ficam em Configurações do app › <strong>Básico</strong>.</li>
+            <li>Copie o <strong>Login URL</strong> que a tela mostra. O número que vem depois de <code>config_id=</code> é o <code>META_IG_CONFIG_ID</code>.</li>
+            <li>No menu do app, em <strong>Facebook Login for Business</strong> (Login do Facebook para Empresas) › <strong>Configurações</strong> › <strong>URIs de redirecionamento do OAuth válidos</strong>, cole as duas URLs, uma por linha, e salve:
+              <Cod>{URL_IG}</Cod>
+              <Cod>{URL_FB}</Cod></li>
+            <li>O <strong>ID do app</strong> e a <strong>Chave secreta do app</strong> ficam em Configurações do app › <strong>Básico</strong>. É um par só, usado pelo Instagram e pelo Facebook.</li>
           </ol>
         </div>
 
         <div className={s.passo}>
-          <h4>Liberar as suas contas (modo de desenvolvimento)</h4>
+          <h4>Páginas do Facebook (opcional)</h4>
           <ul>
-            <li>Funções do app › Funções › <strong>Adicionar pessoas › Testador do Instagram</strong>: coloque o @ de cada conta do Instagram.</li>
-            <li>Em cada conta, abra o Instagram › Configurações › <strong>Apps e sites › Convites de testador</strong> e aceite (no site instagram.com também dá).</li>
+            <li>Para publicar em páginas, adicione ao mesmo app o caso de uso <em>Gerenciar tudo na sua Página</em>. Ele libera as permissões <code>pages_show_list</code>, <code>pages_manage_posts</code> e <code>pages_read_engagement</code>.</li>
+            <li>Opcional: em Facebook Login for Business › <strong>Configurações</strong>, crie outra configuração com <strong>token de acesso do usuário</strong> e essas três permissões. Guarde o ID dela como <code>META_FB_CONFIG_ID</code>. Sem ela, o app pede as permissões pela lista clássica.</li>
+            <li>A URL de redirecionamento do Facebook é a segunda do passo 1.6.</li>
+          </ul>
+        </div>
+
+        <div className={s.passo}>
+          <h4>Liberar as suas contas</h4>
+          <ul>
             <li>As contas do Instagram precisam ser <strong>profissionais</strong> (Comercial ou Criador). Story pela API: só conta Comercial.</li>
-            <li>Facebook: o seu perfil, que criou o app, já é administrador. As páginas precisam ser suas (você administra).</li>
+            <li>Coloque cada conta do Instagram no <strong>mesmo portfólio empresarial</strong> do app: business.facebook.com › Configurações › Contas › <strong>Contas do Instagram</strong> › Adicionar.</li>
+            <li>Ao conectar, entre com o seu perfil do Facebook (administradora do app e do portfólio) e marque as contas do Instagram que o Publicador pode usar. Dá para marcar várias de uma vez.</li>
+            <li>Não precisa mais de convite de “Testador do Instagram”. Para uso próprio, o Acesso padrão do app basta. Contas de clientes de fora pedem Acesso avançado e o app no modo Ao vivo.</li>
+            <li>Facebook: as páginas precisam ser suas (você administra).</li>
           </ul>
         </div>
 
@@ -100,19 +120,22 @@ export default function Guia({ sql027 }) {
           <h4>Colocar os segredos no Supabase</h4>
           <p className={s.muted}>Supabase › Edge Functions › <strong>Secrets</strong> (ou pelo terminal). Nunca ficam no código nem no navegador.</p>
           <ul>
-            <li><code>META_IG_APP_ID</code> e <code>META_IG_APP_SECRET</code> — do Instagram (passo 1.2)</li>
-            <li><code>META_FB_APP_ID</code> e <code>META_FB_APP_SECRET</code> — do Facebook (passo 1.5)</li>
-            <li><code>META_FB_CONFIG_ID</code> — opcional (passo 1.4)</li>
-            <li><code>PUBLICADOR_CRON_SECRET</code> — uma senha longa só do robô (gere abaixo)</li>
-            <li><code>APP_URL</code> — opcional; padrão https://rm-estudos.vercel.app</li>
+            <li><code>META_APP_ID</code>: ID do app RM Publicador (passo 1.7)</li>
+            <li><code>META_APP_SECRET</code>: chave secreta do app (passo 1.7)</li>
+            <li><code>META_IG_CONFIG_ID</code>: ID da configuração do login unificado (passo 1.5)</li>
+            <li><code>META_FB_CONFIG_ID</code>: opcional, configuração das páginas (passo 2)</li>
+            <li><code>PUBLICADOR_CRON_SECRET</code>: uma senha longa só do robô (gere abaixo)</li>
+            <li><code>APP_URL</code>: opcional; padrão https://rm-estudos.vercel.app</li>
           </ul>
+          <p className={s.muted}>Os antigos <code>META_IG_APP_ID</code> e <code>META_IG_APP_SECRET</code> não são mais usados. <code>META_FB_APP_ID</code> e <code>META_FB_APP_SECRET</code>, se existirem, ainda valem para o Facebook. Se forem do mesmo app, pode apagar os quatro:</p>
+          <Cod>{`npx supabase secrets unset --project-ref ${PROJETO} META_IG_APP_ID META_IG_APP_SECRET META_FB_APP_ID META_FB_APP_SECRET`}</Cod>
           <div className={s.linha} style={{ margin: '8px 0' }}>
             <button type="button" className={s.btnSm} onClick={gerar}><KeyRound size={13} /> Gerar segredo do robô</button>
-            {segredo && <span className={s.muted}>Use o MESMO valor no secret e no SQL do robô (passo 6).</span>}
+            {segredo && <span className={s.muted}>Use o MESMO valor no secret e no SQL do robô (passo 7).</span>}
           </div>
           {segredo && <Cod>{segredo}</Cod>}
           <p className={s.muted}>Pelo terminal (troque os valores):</p>
-          <Cod>{`npx supabase secrets set --project-ref ${PROJETO} META_IG_APP_ID=... META_IG_APP_SECRET=... META_FB_APP_ID=... META_FB_APP_SECRET=... PUBLICADOR_CRON_SECRET=${segredo || '...'}`}</Cod>
+          <Cod>{`npx supabase secrets set --project-ref ${PROJETO} META_APP_ID=... META_APP_SECRET=... META_IG_CONFIG_ID=... PUBLICADOR_CRON_SECRET=${segredo || '...'}`}</Cod>
         </div>
 
         <div className={s.passo}>
@@ -130,7 +153,7 @@ export default function Guia({ sql027 }) {
 
         <div className={s.passo}>
           <h4>Ligar o robô (a cada 5 minutos)</h4>
-          <p className={s.muted}>Depois do deploy: SQL Editor › cole › Run. {segredo ? 'O segredo gerado acima já está no SQL.' : 'Gere o segredo no passo 3 para ele já vir no SQL.'}</p>
+          <p className={s.muted}>Depois do deploy: SQL Editor › cole › Run. {segredo ? 'O segredo gerado acima já está no SQL.' : 'Gere o segredo no passo 4 para ele já vir no SQL.'}</p>
           <div className={s.linha} style={{ marginTop: 6 }}><BotaoCopiar texto={sqlRobo(segredo || undefined)} rotulo="Copiar SQL do robô" className={s.btnPrim} /></div>
           <details style={{ marginTop: 6 }}><summary className={s.muted} style={{ cursor: 'pointer' }}>Ver o SQL</summary><pre className={s.pre}>{sqlRobo(segredo || undefined)}</pre></details>
         </div>

@@ -3,7 +3,7 @@
 // tool screen pick it up. Components load on demand (lazy), so a new tool
 // doesn't make the rest of the app heavier.
 import { lazy } from 'react'
-import { Scissors, Languages } from 'lucide-react'
+import { Scissors, Languages, CalendarClock } from 'lucide-react'
 
 export const FERRAMENTAS = [
   {
@@ -21,5 +21,13 @@ export const FERRAMENTAS = [
     tags: ['PDF', 'Tradução', 'OCR'],
     Icon: Languages,
     Componente: lazy(() => import('./TradutorPdf')),
+  },
+  {
+    id: 'publicador',
+    nome: 'Publicador',
+    descricao: 'Agenda e publica posts no Instagram e em páginas do Facebook, com várias contas, calendário e limites de segurança. Só pelas APIs oficiais da Meta.',
+    tags: ['Instagram', 'Facebook', 'Agendamento'],
+    Icon: CalendarClock,
+    Componente: lazy(() => import('./Publicador')),
   },
 ]

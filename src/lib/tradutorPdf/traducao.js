@@ -206,11 +206,16 @@ export async function traduzirTextos(textos, opts) {
       if (signal?.aborted) throw new DOMException('cancelado', 'AbortError')
       const prot = lote.map(t => proteger(t, glossario))
       const entrada = Object.fromEntries(prot.map((p, i) => [String(i + 1), p.texto]))
+      const lingua = IDIOMA[destino]?.gemini
       const prompt = [
-        `Traduza cada valor do JSON abaixo ${origem ? `de ${IDIOMA[origem]?.gemini} ` : ''}para ${IDIOMA[destino]?.gemini}.`,
-        contexto ? `Contexto e tom: ${contexto}.` : 'Use uma linguagem natural, não literal.',
+        `Você é um tradutor profissional e revisor nativo de ${lingua}. Traduza cada valor do JSON abaixo ${origem ? `de ${IDIOMA[origem]?.gemini} ` : ''}para ${lingua}.`,
+        'Os textos vêm de um mesmo documento visual (cartas, material impresso), na ordem em que aparecem: use o conjunto para entender o contexto.',
+        `O resultado deve soar como se tivesse sido escrito originalmente em ${lingua}. Não traduza palavra por palavra: reescreva a frase quando for preciso para ficar correta e natural, mantendo o mesmo sentido e o mesmo tom.`,
+        'Revise a gramática de cada frase: concordância de gênero e número, pronomes, tempos verbais e regência. Ex.: em inglês "they/them/their" muitas vezes se refere a UMA pessoa ("the next player… ask them") — aí use o singular (em português: "pergunte a ele", "pergunte a essa pessoa"), nunca "eles".',
+        'Se o original tiver erro de digitação (ex.: "Thenext"), traduza o sentido pretendido.',
+        contexto ? `Contexto e tom pedidos: ${contexto}.` : '',
         glossario.length ? `Nunca traduza estes termos: ${glossario.join(', ')}.` : '',
-        'Regras: mantenha exatamente os marcadores ⟦n⟧; mantenha números, preços, emojis e símbolos; mantenha as quebras de linha (\\n); textos curtos (cartas, botões) devem continuar curtos.',
+        'Regras: mantenha exatamente os marcadores ⟦n⟧; mantenha números, preços, emojis e símbolos; mantenha as quebras de linha (\\n); mantenha as aspas e a pontuação equivalentes; o texto traduzido precisa caber no mesmo espaço, então prefira formas curtas (títulos e textos de cartas continuam curtos).',
         'Responda só com JSON com as MESMAS chaves e os valores traduzidos.',
         JSON.stringify(entrada),
       ].filter(Boolean).join('\n')

@@ -46,7 +46,27 @@ export function amostrarCores(canvas, box, escala, margem = null) {
   } else {
     texto = lum(fundo) > 128 ? [20, 20, 20] : [245, 245, 245]
   }
-  return { fundo, texto, variado: desvio > 14 }
+  // textoOriginal: the color really seen (finds the letters to erase);
+  // texto: the color for the new text, always readable.
+  return { fundo, texto: legivel(texto, fundo), textoOriginal: texto, variado: desvio > 14 }
+}
+
+// WCAG contrast between two colors (1 to 21).
+function luminanciaRel(c) {
+  const [r, g, b] = c.map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+export function contraste(a, b) {
+  const la = luminanciaRel(a), lb = luminanciaRel(b)
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+
+// Never a text that can't be read: if the sampled color is too close to the
+// background (yellow on white…), use near-black or near-white instead.
+export function legivel(texto, fundo) {
+  if (contraste(texto, fundo) >= 3) return texto
+  const preto = [20, 20, 20], branco = [250, 250, 250]
+  return contraste(preto, fundo) >= contraste(branco, fundo) ? preto : branco
 }
 
 export const rgbCss = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`

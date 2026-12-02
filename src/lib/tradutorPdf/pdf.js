@@ -68,8 +68,10 @@ async function itensDaPagina(lib, pagina) {
     const tx = lib.Util.transform(vp.transform, it.transform)
     const tamanho = Math.hypot(tx[2], tx[3])
     if (!tamanho || tamanho < 1) continue
-    // Only horizontal text is rebuilt (rotated text keeps the original).
+    // Only upright horizontal text is rebuilt. Rotated, upside-down (the
+    // corner number of a card) or mirrored text keeps the original.
     if (Math.abs(tx[1]) > 0.01 * tamanho || Math.abs(tx[2]) > 0.01 * tamanho) continue
+    if (!(tx[0] > 0 && tx[3] < 0)) continue
     const estilo = conteudo.styles?.[it.fontName] || {}
     const ascent = estilo.ascent || 0.8
     const descent = Math.abs(estilo.descent ?? -0.2)
@@ -88,7 +90,10 @@ export function agrupar(itens) {
   const ord = [...itens].sort((a, b) => a.base - b.base || a.x - b.x)
   const linhas = []
   for (const it of ord) {
+    // Same line: same baseline, close, and a similar size (a big number
+    // beside a sentence is not part of it).
     const l = linhas.find(L => Math.abs(L.base - it.base) < 0.35 * Math.max(L.tamanho, it.tamanho)
+      && Math.max(L.tamanho, it.tamanho) <= 1.6 * Math.min(L.tamanho, it.tamanho)
       && it.x - (L.x + L.w) < 1.2 * it.tamanho && it.x + it.w > L.x - 0.5 * it.tamanho)
     if (l) {
       const gap = it.x - (l.x + l.w)
@@ -135,8 +140,34 @@ export function agrupar(itens) {
     const principal = ls.reduce((a, l) => (l.texto.length > a.texto.length ? l : a), ls[0])
     // Lines of one block are one sentence/paragraph: translate it whole
     // (line by line gives broken translations) and re-wrap afterwards.
-    // "conti-" + "nuação" → "continuação".
-    const texto = ls.map(l => l.texto).reduce((acc, l) => (!acc ? l : /\p{L}-$/u.test(acc) ? acc.slice(0, -1) + l : `${acc} ${l}`), '')
+    // "conti-" + "nuação" → "continuação". But a line that ended early (the
+    // next word would have fit on it) or a bullet/number starting the next
+    // line is a real break ("Objective:" / list items): kept as \n.
+    const quebraReal = (ant, l) => {
+      if (/^[•●▪■◦\-–*]|^\d+[.)]\s/.test(l.texto)) return true
+      // A short heading line ("Silent") above a normal sentence ("Everyone
+      // must remain…"): its own line, translated on its own. A title in
+      // Title Case ("Your Inside / Out Uno Has") stays together.
+      if (l.texto.split(/\s+/).length <= 3 && /:$/.test(l.texto) && alinhamento !== 'centro') return true // "Setup:"
+      const palavrasAnt = ant.texto.split(/\s+/)
+      const palavras = l.texto.split(/\s+/).filter(p => /\p{L}/u.test(p))
+      const maiusculas = palavras.filter(p => /^["“'‘(]?\p{Lu}/u.test(p)).length
+      if (palavrasAnt.length <= 3 && !/[.,:;!?…-]["”'’)]?$/.test(ant.texto) && /^["“'‘(]?\p{Lu}/u.test(l.texto)
+        && palavras.length >= 3 && maiusculas / palavras.length < 0.5) return true
+      // Centered text (cards) is broken by hand for looks: one paragraph.
+      if (alinhamento === 'centro') return false
+      // Mid-sentence breaks are often manual, just for looks: only a line
+      // that ends a sentence/label may be a real break (never half a sentence).
+      if (!/[.:!?;…]["”'’)]?$/.test(ant.texto)) return false
+      const media = l.w / Math.max(1, l.texto.length)
+      const palavra = (l.texto.split(' ')[0]?.length || 0) * media
+      return b.w - ant.w > palavra + media * 2
+    }
+    const texto = ls.reduce((acc, l, i) => {
+      if (!i) return l.texto
+      if (/\p{L}-$/u.test(acc)) return acc.slice(0, -1) + l.texto
+      return acc + (quebraReal(ls[i - 1], l) ? '\n' : ' ') + l.texto
+    }, '')
     return {
       texto, x: b.x, y: b.y, w: b.w, h: b.h,
       // Each line's own box: the cover follows the text instead of a big
@@ -162,7 +193,7 @@ export async function blocosDeTexto(pagina, canvas, escala) {
     return {
       ...b,
       fonteId: fonteParecida(b.fonteNome),
-      cor: cores.texto, fundo: cores.fundo, suave: cores.variado,
+      cor: cores.texto, corOriginal: cores.textoOriginal, fundo: cores.fundo, suave: cores.variado,
       ocr: false,
     }
   })

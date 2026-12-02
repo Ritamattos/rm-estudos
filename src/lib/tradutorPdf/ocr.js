@@ -100,7 +100,7 @@ const palavrasDe = data => (data.words?.length ? data.words
 
 const comCores = (blocos, canvas, escala) => blocos.map(b => {
   const c = amostrarCores(canvas, b, escala)
-  return { ...b, cor: c.texto, fundo: c.fundo, suave: c.variado, ocr: true, fonteId: 'montserrat', negrito: true, revisar: true }
+  return { ...b, cor: c.texto, corOriginal: c.textoOriginal, fundo: c.fundo, suave: c.variado, ocr: true, fonteId: 'montserrat', negrito: true, revisar: true }
 })
 
 // canvas: page rendered at DPI_OCR/72. lingua: 'pt' | 'es' | …

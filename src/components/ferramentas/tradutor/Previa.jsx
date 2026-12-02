@@ -5,7 +5,7 @@
 import { useEffect, useRef } from 'react'
 import { renderizar } from '../../../lib/tradutorPdf/pdf'
 import { fontePronta, metricas } from '../../../lib/tradutorPdf/fontes'
-import { linhasPosicionadas, retangulosCobertura } from '../../../lib/tradutorPdf/exportar'
+import { linhasPosicionadas, retangulosCobertura, usaRemendo } from '../../../lib/tradutorPdf/exportar'
 import { rgbCss } from '../../../lib/tradutorPdf/cores'
 import s from './Tradutor.module.css'
 
@@ -28,6 +28,21 @@ function PaginaCanvas({ pdf, indice, zoom }) {
   return <canvas ref={ref} className={s.canvas} />
 }
 
+// Covers of every block first, then texts: a neighbor's cover never hides a
+// translated line that grew into its area (same order as the PDF).
+function Coberturas({ pagina, derivados, zoom }) {
+  return pagina.blocos.map(b => {
+    const d = derivados.get(b.id)
+    if (!d || b.manter) return null
+    if (usaRemendo(b)) {
+      return <img key={b.id} src={b.remendo.url} alt="" className={s.cobertura} style={{ left: b.remendo.x * zoom, top: b.remendo.y * zoom, width: b.remendo.w * zoom, height: b.remendo.h * zoom }} />
+    }
+    return retangulosCobertura({ ...b, ...d.bloco }).map((r, i) => (
+      <div key={`${b.id}-${i}`} className={s.cobertura} style={{ left: r.x * zoom, top: r.y * zoom, width: r.w * zoom, height: r.h * zoom, background: rgbCss(b.fundo, r.opacidade) }} />
+    ))
+  })
+}
+
 function Blocos({ pagina, derivados, zoom, selecionado, onSelecionar }) {
   return pagina.blocos.map(b => {
     const d = derivados.get(b.id)
@@ -36,9 +51,6 @@ function Blocos({ pagina, derivados, zoom, selecionado, onSelecionar }) {
     const pendente = b.ocr && b.revisar
     return (
       <div key={b.id} className={s.blocoGrupo}>
-        {d && !b.manter && retangulosCobertura({ ...b, ...d.bloco }).map((r, i) => (
-          <div key={i} className={s.cobertura} style={{ left: r.x * zoom, top: r.y * zoom, width: r.w * zoom, height: r.h * zoom, background: rgbCss(b.fundo, r.opacidade) }} />
-        ))}
         {d && !b.manter && (() => {
           const f = fontePronta(d.bloco.fonteEfetiva, b.negrito)
           if (!f) return null
@@ -79,6 +91,7 @@ export default function Previa({ pdf, pagina, derivados, zoom, selecionado, onSe
         <div className={s.folha} style={tamanho}>
           <PaginaCanvas pdf={pdf} indice={pagina.indice} zoom={zoom} />
           <div className={s.camada}>
+            <Coberturas pagina={pagina} derivados={derivados} zoom={zoom} />
             <Blocos pagina={pagina} derivados={derivados} zoom={zoom} selecionado={selecionado} onSelecionar={onSelecionar} />
           </div>
         </div>

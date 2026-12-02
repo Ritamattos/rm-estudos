@@ -9,11 +9,12 @@ import {
   KeyRound, AlertTriangle, ScanText, ChevronDown, RefreshCw,
 } from 'lucide-react'
 import { abrirPdf, renderizar, blocosDeTexto } from '../../lib/tradutorPdf/pdf'
+import { pdfSemTexto, criarRemendo, faixaLivre } from '../../lib/tradutorPdf/limpo'
 import { ocrTesseract, ocrGemini, encerrarOcr, DPI_OCR } from '../../lib/tradutorPdf/ocr'
 import { IDIOMAS, IDIOMA, traduzirTextos, detectarIdioma, disponibilidadeChrome, prepararTradutorChrome, liberarTradutores, MODELO_GEMINI_PADRAO } from '../../lib/tradutorPdf/traducao'
 import { garantirFontes, fontePronta, faltamGlifos } from '../../lib/tradutorPdf/fontes'
 import { ajustar } from '../../lib/tradutorPdf/layout'
-import { exportarPdf, caixaTexto } from '../../lib/tradutorPdf/exportar'
+import { exportarPdf, caixaTexto, limiteLinhas } from '../../lib/tradutorPdf/exportar'
 import Previa from './tradutor/Previa'
 import EditorBloco from './tradutor/EditorBloco'
 import s from './tradutor/Tradutor.module.css'
@@ -110,6 +111,7 @@ export default function TradutorPdf() {
   const [mostrarGemini, setMostrarGemini] = useState(false)
   const [pendenteGesto, setPendenteGesto] = useState(null) // { ids, lingua }: Chrome wants a click to download the model
   const ctrlRef = useRef(null)
+  const limpoRef = useRef(null) // Promise<pdf.js doc without text | null>
   const paginasRef = useRef(paginas)
   const inputRef = useRef(null)
   paginasRef.current = paginas
@@ -179,9 +181,13 @@ export default function TradutorPdf() {
       const nLinhas = b.ocr ? 2 : (b.nLinhas || 1)
       const larguraMax = nLinhas === 1 ? larguraLivre(b, paginaDe.get(b.pagina)) : null
       const cx = caixaTexto({ ...b, nLinhas, larguraMax })
-      const layout = ajustar(f, b.traducao, { largura: cx.w, altura: b.ocr ? Math.min(b.h * 1.5, alturaLivre(b, paginaDe.get(b.pagina))) : b.h, tamanho: b.tamanho, tamanhoUser: b.tamanhoUser, entrelinha: b.entrelinha || 1.2 })
-      m.set(b.id, { bloco: { fonteEfetiva: fe, nLinhas, larguraMax }, layout })
-    }
+      const entrelinha = b.entrelinha || 1.2
+      const layout = ajustar(f, b.traducao, {
+        largura: cx.w, altura: b.ocr ? Math.min(b.h * 1.5, alturaLivre(b, paginaDe.get(b.pagina))) : b.h,
+        tamanho: b.tamanho, tamanhoUser: b.tamanhoUser, entrelinha,
+        limite: limiteLinhas(b, cx, entrelinha), // stays on its own background
+      })
+      m.set(b.id, { bloco: { fonteEfetiva: fe, nLinhas, larguraMax }, layout })    }
     return m
   }, [blocosTodos, versaoFontes]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -196,6 +202,9 @@ export default function TradutorPdf() {
       const bytes = new Uint8Array(await file.arrayBuffer())
       const doc = await abrirPdf(bytes)
       setPdf(doc)
+      // Copy without text, in the background: shows what is behind each
+      // letter so only the letters are erased (no rectangle patches).
+      limpoRef.current = pdfSemTexto(bytes).then(b => (b ? abrirPdf(b) : null)).catch(() => null)
       setArquivo({ nome: file.name, bytes, paginas: doc.numPages })
       // Sizes of every page for the preview (no text read yet).
       const infos = []
@@ -213,6 +222,8 @@ export default function TradutorPdf() {
 
   function descartar() {
     ctrlRef.current?.abort()
+    limpoRef.current?.then(d => d?.destroy?.()).catch(() => {})
+    limpoRef.current = null
     setPdf(null); setArquivo(null); setPaginas([]); setSelecionado(null); setExec(null)
     setBaixado(false); setOrigemDetectada(null); setAviso(null); setDownload(null)
   }
@@ -249,8 +260,23 @@ export default function TradutorPdf() {
     const pg = await pdf.getPage(i + 1)
     const vp = pg.getViewport({ scale: 1 })
     const base = { indice: i, largura: vp.width, altura: vp.height, view: pg.view, rotacao: pg.rotate || 0 }
-    const { canvas } = await renderizar(pg, 2, signal)
-    let blocos = await blocosDeTexto(pg, canvas, 2)
+    const ESC = 3 // colors + letter patches of the preview (sharp on a zoomed screen)
+    const { canvas } = await renderizar(pg, ESC, signal)
+    let blocos = await blocosDeTexto(pg, canvas, ESC)
+    // Letter patches for the preview (the download makes them again in high
+    // resolution). Blocks without one keep the rectangle cover.
+    const limpo = blocos.length ? await limpoRef.current : null
+    if (limpo) {
+      try {
+        const { canvas: cl } = await renderizar(await limpo.getPage(i + 1), ESC, signal)
+        blocos = blocos.map(b => {
+          const r = criarRemendo(canvas, cl, b, ESC)
+          const livre = faixaLivre(cl, b, ESC)
+          return r ? { ...b, livre, remendo: { url: r.canvas.toDataURL('image/png'), x: r.x, y: r.y, w: r.w, h: r.h } } : { ...b, livre }
+        })
+        cl.width = 0
+      } catch (e) { if (signal?.aborted) throw e }
+    }
     canvas.width = 0
     let tipo = 'texto', lingua = linguaOcr
     if (!blocos.length) {
@@ -410,6 +436,7 @@ export default function TradutorPdf() {
       }))
       const out = await exportarPdf({
         bytes: arquivo.bytes, paginas: paginasExp, achatar: cfg.achatar, pdfjsDoc: pdf, signal: ctrl.signal,
+        pdfLimpo: await (limpoRef.current || Promise.resolve(null)),
         onProgresso: (n, t) => setExec(x => ({ ...x, feitos: n, total: t, msg: `Montando a página ${n} de ${t}…` })),
       })
       const nome = `${arquivo.nome.replace(/\.pdf$/i, '')}-${cfg.destino}.pdf`

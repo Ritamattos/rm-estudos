@@ -59,11 +59,19 @@ export default function EditorBloco({ bloco: b, derivado, onMudar, onFechar, onR
         </label>
         <label className={s.check}><input type="checkbox" checked={!!b.negrito} onChange={e => set({ negrito: e.target.checked })} /> Negrito</label>
         <label className={s.campo}><span>Cor do texto</span><input type="color" value={hex(b.cor)} onChange={e => set({ cor: deHex(e.target.value) })} /></label>
-        <label className={s.campo}><span>Cor da cobertura</span><input type="color" value={hex(b.fundo)} onChange={e => set({ fundo: deHex(e.target.value) })} /></label>
-        <label className={s.campo}><span>Margem da cobertura: {um(b.margem ?? 1.5)} pt</span>
-          <input type="range" min="0" max="10" step="0.5" value={b.margem ?? 1.5} onChange={e => set({ margem: Number(e.target.value) })} />
-        </label>
-        <label className={s.check}><input type="checkbox" checked={!!b.suave} onChange={e => set({ suave: e.target.checked })} /> Bordas suaves (desenho atrás)</label>
+        {b.remendo && (
+          <label className={s.check}>
+            <input type="checkbox" checked={b.cobertura !== 'retangulo'} onChange={e => set({ cobertura: e.target.checked ? null : 'retangulo' })} />
+            {' '}Apagar só as letras originais (recomendado: o fundo fica intacto)
+          </label>
+        )}
+        {(!b.remendo || b.cobertura === 'retangulo') && <>
+          <label className={s.campo}><span>Cor da cobertura</span><input type="color" value={hex(b.fundo)} onChange={e => set({ fundo: deHex(e.target.value) })} /></label>
+          <label className={s.campo}><span>Margem da cobertura: {um(b.margem ?? 1.5)} pt</span>
+            <input type="range" min="0" max="10" step="0.5" value={b.margem ?? 1.5} onChange={e => set({ margem: Number(e.target.value) })} />
+          </label>
+          <label className={s.check}><input type="checkbox" checked={!!b.suave} onChange={e => set({ suave: e.target.checked })} /> Bordas suaves (desenho atrás)</label>
+        </>}
         <div className={s.campo}><span>Posição do texto {b.dx || b.dy ? `(${um(b.dx || 0)}, ${um(b.dy || 0)} pt)` : ''}</span>
           <span className={s.setas}>
             <button type="button" onClick={() => mover(-1, 0)} aria-label="Mover para a esquerda"><ArrowLeft size={14} /></button>

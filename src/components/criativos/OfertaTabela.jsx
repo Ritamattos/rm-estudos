@@ -10,7 +10,7 @@ import VendasFora from './VendasFora'
 import PeriodoFiltro from './PeriodoFiltro'
 import AnaliseOferta from './AnaliseOferta'
 import { EventoMarcador, eventosPorData, eventosRecentes } from './mudancas'
-import { filtrarPeriodo, periodoLabel, periodoFrase } from '../../lib/periodo'
+import { filtrarPeriodo, periodoLabel, periodoFrase, mesAtual } from '../../lib/periodo'
 import styles from './Criativos.module.css'
 
 function signClass(v) {
@@ -19,8 +19,8 @@ function signClass(v) {
 }
 
 export default function OfertaTabela({ oferta, criativos, rowsByCriativo, vendasFora = [], eventos = [], store, onOpen, onEdit, onNew, onConfig }) {
-  // null = "Todos" (always the default when the screen opens).
-  const [periodo, setPeriodo] = useState(null)
+  // Always opens on the current month; null = "Máximo" (everything).
+  const [periodo, setPeriodo] = useState(mesAtual)
   // Tabela | Análise
   const [aba, setAba] = useState('tabela')
   // Ranking order: lucro (R$) first by default, every time the screen opens.
@@ -50,17 +50,34 @@ export default function OfertaTabela({ oferta, criativos, rowsByCriativo, vendas
     )
   }
 
+  // Paused = status "Pausado"/"Reprovado", or the last "Pausou"/"Reativou"
+  // change written for it is "Pausou".
+  const inativos = useMemo(() => {
+    const ultimo = {}
+    for (const e of [...eventos].sort((a, b) => `${a.data}${a.created_at}`.localeCompare(`${b.data}${b.created_at}`))) {
+      if (e.criativo_id && (e.tipo === 'pausou' || e.tipo === 'reativou')) ultimo[e.criativo_id] = e.tipo
+    }
+    return new Set(criativos.filter(c => ['pausado', 'reprovado'].includes(c.fase) || ultimo[c.id] === 'pausou').map(c => c.id))
+  }, [criativos, eventos])
+
   const ranked = useMemo(() => criativos.map(c => {
     const all = rowsByCriativo[c.id] || []
     const rows = filtrarPeriodo(all, periodo)
     return {
       criativo: c,
+      inativo: inativos.has(c.id),
+      temDados: rows.length > 0,
       totals: summarize(rows, oferta.ticket_medio),
       // A sugestão usa sempre o histórico completo: cada fase já define a
       // própria janela (acumulado, últimos 3 dias, etc).
       verdict: computeVerdict(c, all, oferta),
     }
-  }).sort((a, b) => rankCompare(a, b, sort)), [criativos, rowsByCriativo, periodo, oferta, sort])
+  })
+    // A paused criativo only shows in the periods it ran (or in "Máximo").
+    .filter(r => !periodo || !r.inativo || r.temDados)
+    // Paused ones always at the bottom, whatever the profit of the others.
+    .sort((a, b) => rankCompare(a, b, sort)), [criativos, rowsByCriativo, periodo, oferta, sort, inativos])
+  const ocultos = criativos.length - ranked.length
 
   // Badges for the period shown: highest profit and most sales (can be the
   // same criativo). Only when the value is above zero; ties go to the one
@@ -186,9 +203,9 @@ export default function OfertaTabela({ oferta, criativos, rowsByCriativo, vendas
               </tr>
             </thead>
             <tbody>
-              {ranked.map(({ criativo, totals, verdict }, i) => (
-                <tr key={criativo.id} className={criativo.fase === 'reprovado' ? styles.rowReprovado : ''}>
-                  <td className={`${styles.stickyPos} ${styles.num} ${styles.pos} ${i === 0 && !['reprovado', 'pausado'].includes(criativo.fase) && (totals[sort.key] != null) ? styles.posChampion : ''}`}>
+              {ranked.map(({ criativo, totals, verdict, inativo }, i) => (
+                <tr key={criativo.id} className={criativo.fase === 'reprovado' ? styles.rowReprovado : inativo ? styles.rowPausado : ''}>
+                  <td className={`${styles.stickyPos} ${styles.num} ${styles.pos} ${i === 0 && !inativo && (totals[sort.key] != null) ? styles.posChampion : ''}`}>
                     {i + 1}º
                   </td>
                   <td className={styles.stickyThumb}>
@@ -272,6 +289,12 @@ export default function OfertaTabela({ oferta, criativos, rowsByCriativo, vendas
             </tfoot>
           </table>
         </div>
+      )}
+      {periodo && ocultos > 0 && (
+        <p className={styles.hint}>
+          {ocultos === 1 ? '1 criativo pausado não rodou' : `${ocultos} criativos pausados não rodaram`} {periodoFrase(periodo)} e {ocultos === 1 ? 'fica escondido' : 'ficam escondidos'}.{' '}
+          <button type="button" className={styles.linkBtn} onClick={() => setPeriodo(null)}>Ver no Máximo</button>
+        </p>
       )}
 
       {store && <VendasFora oferta={oferta} rows={vendasFora} store={store} periodo={periodo} />}

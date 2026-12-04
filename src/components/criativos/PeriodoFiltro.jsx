@@ -1,9 +1,10 @@
-// Period filter of the offer screen: "Todos" or a day / range picked
+// Period filter of the offer screen: the current month (default), "Máximo"
+// (everything) or a day / range picked
 // on a calendar. Days with entries get a dot.
 import { useState, useEffect, useRef } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import {
-  hojeSP, isoOf, diaPeriodo, intervalo, deslocar, periodoLabel, ddmm,
+  hojeSP, isoOf, diaPeriodo, intervalo, deslocar, periodoLabel, ddmm, mesAtual,
 } from '../../lib/periodo'
 import { evCor, tipoLabel } from './mudancas'
 import styles from './Criativos.module.css'
@@ -47,11 +48,14 @@ export default function PeriodoFiltro({ periodo, onChange, datasComDados, mudanc
   return (
     <div className={styles.periodoBar} ref={wrap}>
       <div className={styles.viewToggle}>
-        <button className={!periodo ? styles.viewToggleActive : ''} onClick={() => { onChange(null); setOpen(false) }}>
-          Todos
+        <button className={periodo?.tipo === 'mes' ? styles.viewToggleActive : ''} onClick={() => { onChange(mesAtual()); setOpen(false) }} title="Só o mês atual (padrão)">
+          Mês
+        </button>
+        <button className={!periodo ? styles.viewToggleActive : ''} onClick={() => { onChange(null); setOpen(false) }} title="Tudo desde o começo">
+          Máximo
         </button>
         <button
-          className={periodo ? styles.viewToggleActive : ''}
+          className={periodo && periodo.tipo !== 'mes' ? styles.viewToggleActive : ''}
           onClick={abrir}
           aria-expanded={open}
           aria-label="Escolher dia ou período no calendário"
@@ -70,9 +74,11 @@ export default function PeriodoFiltro({ periodo, onChange, datasComDados, mudanc
           <button className={styles.iconBtn} onClick={() => onChange(deslocar(periodo, 1))} disabled={proximoBloqueado} aria-label="Próximo período">
             <ChevronRight size={16} />
           </button>
-          <button className={styles.iconBtn} onClick={() => { onChange(null); setOpen(false) }} aria-label="Voltar para Todos" title="Voltar para Todos">
-            <X size={14} />
-          </button>
+          {!(periodo.tipo === 'mes' && periodo.from === mesAtual().from) && (
+            <button className={styles.iconBtn} onClick={() => { onChange(mesAtual()); setOpen(false) }} aria-label="Voltar para o mês atual" title="Voltar para o mês atual">
+              <X size={14} />
+            </button>
+          )}
         </div>
       )}
 

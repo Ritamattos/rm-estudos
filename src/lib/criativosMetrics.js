@@ -421,7 +421,8 @@ export const RANK_DEFAULT = { key: 'lucro', dir: 'desc' }
 // sales) always go last, whatever the direction. Reprovados e pausados
 // sempre no final, com a mesma regra entre eles.
 export function rankCompare(a, b, sort = RANK_DEFAULT) {
-  const inactive = c => (c.criativo.fase === 'reprovado' || c.criativo.fase === 'pausado') ? 1 : 0
+  // `inativo` (when given) also counts a "Pausou" change with no "Reativou" after it.
+  const inactive = c => (c.inativo ?? (c.criativo.fase === 'reprovado' || c.criativo.fase === 'pausado')) ? 1 : 0
   const by = (key, dir) => {
     const va = a.totals[key], vb = b.totals[key]
     const na = va == null || Number.isNaN(va), nb = vb == null || Number.isNaN(vb)

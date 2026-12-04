@@ -135,3 +135,62 @@
 }
 .aviso strong { color: var(--text); }
 .avisoBtns { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+
+/* ── Limite de tempo (DreamFace) ── */
+.limite {
+  display: flex; flex-direction: column; gap: 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--card-bg); padding: 16px 20px;
+}
+.limite .chk strong { font-family: var(--font-display); font-size: 14.5px; }
+.limite .chk svg { color: var(--accent-light); flex-shrink: 0; }
+.limGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px 22px; }
+.numIn { width: 100%; max-width: 140px; min-height: 38px; }
+.destaque { box-shadow: 0 0 0 3px var(--accent-dim2); }
+.limRes { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.resumo { margin: 0; font-size: 13.5px; color: var(--text); line-height: 1.5; font-variant-numeric: tabular-nums; }
+.selo {
+  display: inline-flex; align-items: center; gap: 10px; align-self: flex-start;
+  padding: 8px 14px; border-radius: var(--radius);
+  font-weight: 600; font-size: 14px;
+  color: var(--st); background: color-mix(in srgb, var(--st) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--st) 45%, transparent);
+}
+.seloOk { --st: var(--success); }
+.seloRuim { --st: var(--danger); }
+.seloNum { font-family: var(--font-display); font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+.seloMini { padding: 3px 9px; font-size: 12.5px; align-self: center; }
+.partes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.parte {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 8px 10px; border-radius: var(--radius); background: var(--bg2); border: 1px solid var(--border);
+}
+.parteNome { font-weight: 600; color: var(--text); min-width: 64px; }
+.parteBtns { display: inline-flex; gap: 6px; margin-left: auto; }
+.k4 { background: color-mix(in srgb, var(--tc-orange) 45%, transparent); }
+.k5 { width: 3px !important; height: 12px !important; background: var(--accent-light); }
+:global([data-theme="light"]) .k5 { background: var(--accent-strong); }
+:global([data-theme="light"]) .limite .chk svg { color: var(--accent-strong); }
+
+/* ── Modo DreamFace (um clique) ── */
+.barBtns { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.dfBtn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid var(--border2); background: var(--bg2); color: var(--text2);
+  font-size: 13px; font-weight: 600; font-family: var(--font-display); white-space: nowrap; transition: all .15s;
+}
+.dfBtn:hover { border-color: var(--accent); color: var(--text); }
+.dfOn, .dfOn:hover { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 3px var(--accent-dim2); }
+.dfNota {
+  display: flex; gap: 8px; align-items: flex-start; margin: 0;
+  padding: 10px 14px; border-radius: var(--radius); font-size: 13px; line-height: 1.5; color: var(--text2);
+  background: var(--accent-dim); border: 1px solid var(--border2); border-left: 3px solid var(--accent);
+}
+.dfNota svg { flex-shrink: 0; margin-top: 3px; color: var(--accent-light); }
+.dfNota strong { color: var(--text); }
+.dfAviso { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
+.dfAviso svg { flex-shrink: 0; margin-top: 3px; color: var(--tc-orange); }
+.avancado summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text2); display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
+.avancado[open] summary svg { transform: rotate(180deg); }
+.avancadoCorpo { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+:global([data-theme="light"]) .dfNota svg { color: var(--accent-strong); }

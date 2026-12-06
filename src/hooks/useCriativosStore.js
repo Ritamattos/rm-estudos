@@ -197,16 +197,17 @@ export function useCriativosStore(user) {
   }, [])
 
   // ── Vendas fora da campanha ───────────────────────────────────────────────
-  // One row per offer per day: saving a date that exists overwrites it.
+  // Each save is a new row: one day can have several entries (two referrals,
+  // an organic sale…). Editing an entry goes through updateVendaFora(id).
 
-  const sortByDate = list => [...list].sort((a, b) => a.data.localeCompare(b.data))
+  const sortByDate = list => [...list].sort((a, b) => a.data.localeCompare(b.data) || String(a.created_at || '').localeCompare(String(b.created_at || '')))
 
   const saveVendaFora = useCallback(async (ofertaId, fields) => {
     const { data, error } = await supabase.from('criativos_vendas_fora')
-      .upsert({ ...fields, oferta_id: ofertaId, user_id: user.id }, { onConflict: 'oferta_id,data' })
+      .insert({ ...fields, oferta_id: ofertaId, user_id: user.id })
       .select().single()
     if (error) return { error }
-    setVendasFora(prev => sortByDate([...prev.filter(v => v.id !== data.id && !(v.oferta_id === ofertaId && v.data === data.data)), data]))
+    setVendasFora(prev => sortByDate([...prev.filter(v => v.id !== data.id), data]))
     return { data }
   }, [user])
 

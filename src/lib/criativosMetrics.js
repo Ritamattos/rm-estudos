@@ -355,7 +355,7 @@ export function computeVerdict(criativo, rows, config) {
 // Totals of the outside-campaign rows: { vendas, faturamento, dias }.
 export function summarizeFora(rows, ticketMedio) {
   return {
-    dias: rows.length,
+    dias: new Set(rows.map(r => r.data)).size, // a day can have several entries
     vendas: rows.reduce((a, r) => a + num(r.vendas), 0),
     faturamento: rows.reduce((a, r) => a + rowFaturamento(r, ticketMedio), 0),
   }

@@ -1,19 +1,36 @@
 // Vídeos da VSL: lista com capa e código de incorporação, e a tela de
 // configuração (aparência, textos, botão/CTA, capa) com prévia ao vivo.
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { Copy, Check, Settings2, ArrowLeft, Upload, Film } from 'lucide-react'
+import { Copy, Check, Settings2, ArrowLeft, Upload, Plus, RotateCcw, Trash2, Loader2 } from 'lucide-react'
 import { Field } from '../criativos/shared'
 import { CONFIG_PADRAO, PLAYER_URL, configDe, codigoEmbed, mmss, paraSegundos } from './vsl'
+import NovaVsl from './NovaVsl'
 import styles from '../criativos/Criativos.module.css'
 import v from './Vsl.module.css'
 
 export default function VslVideos({ store }) {
   const [editando, setEditando] = useState(null)
+  const [nova, setNova] = useState(false)
+  const convertendo = store.videos.some(x => x.status === 'convertendo')
+
+  // Enquanto o robô converte, confere a cada 15 s.
+  useEffect(() => {
+    if (!convertendo) return
+    const t = setInterval(() => store.atualizarVideos(), 15000)
+    return () => clearInterval(t)
+  }, [convertendo, store.atualizarVideos])
+
   const video = store.videos.find(x => x.id === editando)
   if (video) return <EditorVideo video={video} store={store} voltar={() => setEditando(null)} />
+  if (nova) return <NovaVsl store={store} voltar={() => setNova(false)} />
 
   return (
     <div className={styles.content}>
+      <div className={v.editorTopo}>
+        <span className={styles.hint}>{store.videos.length} VSL{store.videos.length === 1 ? '' : 's'}</span>
+        <span style={{ flex: 1 }} />
+        <button className={styles.primaryBtn} onClick={() => setNova(true)}><Plus size={15} /> Nova VSL</button>
+      </div>
       {store.videos.length === 0 ? (
         <div className={styles.empty}>
           <div className={styles.emptyIcon}>◆</div>
@@ -22,17 +39,10 @@ export default function VslVideos({ store }) {
       ) : (
         <div className={v.gradeVideos}>
           {store.videos.map(x => (
-            <CartaoVideo key={x.id} video={x} configurar={() => setEditando(x.id)} />
+            <CartaoVideo key={x.id} video={x} store={store} configurar={() => setEditando(x.id)} />
           ))}
         </div>
       )}
-      <div className={v.avisoUpload}>
-        <Film size={16} />
-        <div>
-          <strong>Subir nova VSL pelo painel: em breve.</strong>
-          <span>Por enquanto, peça ao Claude ou use o comando <code>subir-vsl</code> no computador. A VSL aparece aqui sozinha.</span>
-        </div>
-      </div>
     </div>
   )
 }
@@ -52,8 +62,53 @@ function BotaoCopiar({ texto, rotulo = 'Copiar código' }) {
   )
 }
 
-function CartaoVideo({ video, configurar }) {
+function CartaoVideo({ video, store, configurar }) {
   const cfg = configDe(video)
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+  const status = video.status || 'pronta'
+  async function tentarDeNovo() {
+    setOcupado(true); setErro('')
+    const { error } = await store.reconverter(video)
+    if (error) setErro(error.message)
+    setOcupado(false)
+  }
+  async function excluir() {
+    if (!window.confirm(`Excluir "${video.nome || video.id}"?`)) return
+    setOcupado(true)
+    const { error } = await store.excluirVideo(video.id)
+    if (error) { setErro(error.message); setOcupado(false) }
+  }
+  if (status !== 'pronta') {
+    return (
+      <div className={v.cartao}>
+        <div className={v.capaBox}>
+          {video.capa_url ? <img src={video.capa_url} alt="" loading="lazy" /> : null}
+          <div className={v.statusCapa}>
+            {status === 'convertendo' && <><Loader2 size={22} className={v.girando} /><span>Convertendo… (5 a 15 min)</span></>}
+            {status === 'enviando' && <span>Envio não terminou</span>}
+            {status === 'erro' && <span>Deu erro na conversão</span>}
+          </div>
+        </div>
+        <div className={v.cartaoInfo}>
+          <strong>{video.nome || video.id}</strong>
+          <span className={styles.hint}><code>{video.id}</code></span>
+          {status === 'erro' && video.erro && <span className={v.erroTexto}>{video.erro}</span>}
+          {status === 'enviando' && <span className={styles.hint}>A página foi fechada durante o envio. Exclua e envie de novo.</span>}
+          {status === 'convertendo' && <span className={styles.hint}>Pode fechar o RM: a conversão continua sozinha.</span>}
+          {erro && <span className={v.erroTexto}>{erro}</span>}
+        </div>
+        {status !== 'convertendo' && (
+          <div className={v.cartaoAcoes}>
+            {status === 'erro' && video.original && (
+              <button className={styles.primaryBtn} onClick={tentarDeNovo} disabled={ocupado}><RotateCcw size={15} /> Tentar de novo</button>
+            )}
+            <button className={v.botaoSec} onClick={excluir} disabled={ocupado}><Trash2 size={15} /> Excluir</button>
+          </div>
+        )}
+      </div>
+    )
+  }
   return (
     <div className={v.cartao}>
       <div className={`${v.capaBox} ${cfg.formato === 'vertical' ? v.capaVertical : ''}`}>

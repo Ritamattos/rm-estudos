@@ -1,0 +1,28 @@
+{
+  "limitePorBusca": 200,
+  "pausaMinSeg": 3,
+  "pausaMaxSeg": 8,
+  "pausaEntreBuscasSeg": [20, 45],
+
+  "analise": {
+    "esperaPaginaSeg": 10,
+    "maxOfertasPorRodada": 30
+  },
+
+  "cotacoesBRL": { "BRL": 1, "USD": 5.4, "EUR": 6.3, "MXN": 0.3, "GBP": 7.2 },
+  "lowTicketAteBRL": 47,
+
+  "pontuacao": {
+    "diasAtivoMax": 90, "pesoDias": 40,
+    "criativosIguaisMax": 30, "pesoCriativos": 25,
+    "paginasMax": 5, "pesoPaginas": 15,
+    "paisesMax": 4, "pesoPaises": 20
+  },
+  "validada": { "diasAtivoMin": 30, "anunciosMin": 5 },
+
+  "dominiosCompartilhados": [
+    "hotmart.com", "pay.hotmart.com", "go.hotmart.com", "kiwify.com.br", "pay.kiwify.com.br",
+    "linktr.ee", "wa.me", "api.whatsapp.com", "instagram.com", "facebook.com", "fb.me",
+    "youtube.com", "sites.google.com", "carrd.co", "beacons.ai"
+  ]
+}

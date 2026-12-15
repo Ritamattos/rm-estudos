@@ -1,0 +1,14 @@
+{
+  "name": "rm-minerador",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minerador de Ofertas do RM Estudos: roda local (Windows/PowerShell), grava no Supabase do RM.",
+  "scripts": {
+    "minerar": "node src/minerar.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.39.0",
+    "playwright-core": "^1.48.0"
+  }
+}

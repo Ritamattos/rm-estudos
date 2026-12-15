@@ -1,0 +1,20 @@
+{
+  "_como_usar": "Cada player tem palavras que são procuradas (não precisa ser o domínio exato) no src dos iframes, dos scripts e nas URLs de rede da página. Para adicionar um player novo (veja 'Players desconhecidos' no app), crie uma linha nova.",
+  "vturb":       ["converteai", "vturb", "smartplayer"],
+  "panda":       ["pandavideo"],
+  "hotmart":     [["hotmart", "player"]],
+  "bunny":       ["mediadelivery.net", "b-cdn"],
+  "vidalytics":  ["vidalytics"],
+  "wistia":      ["wistia"],
+  "voomly":      ["voomly"],
+  "spotlightr":  ["spotlightr"],
+  "vooplayer":   ["vooplayer"],
+  "vimeo":       ["vimeo"],
+  "youtube":     ["youtube.com/embed", "youtube-nocookie"],
+  "cloudflare":  ["videodelivery", "cloudflarestream"],
+  "jwplayer":    ["jwplayer", "jwpcdn"],
+  "mux":         ["mux.com", "mux.dev"],
+  "vidyard":     ["vidyard"],
+  "sproutvideo": ["sproutvideo"],
+  "brightcove":  ["brightcove"]
+}

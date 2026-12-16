@@ -58,6 +58,7 @@ function Area({ valores, rotulos, destaque = -1, alto = 54, eixo = false, format
 }
 
 const ABAS = [
+  { id: 'lucro', label: 'Lucro', fmt: brl },
   { id: 'vendas', label: 'Vendas', fmt: v => (v == null ? '—' : String(Math.round(v))) },
   { id: 'receita', label: 'Faturamento', fmt: brl },
   { id: 'investido', label: 'Gasto', fmt: brl },
@@ -67,29 +68,29 @@ const ABAS = [
 export default function PainelVendas({ meses, ofertasPlanilha, pontos = [] }) {
   const nomes = useMemo(() => [...new Set(ofertasPlanilha.map(o => o.offer_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [ofertasPlanilha])
   const [oferta, setOferta] = useState('')
-  const [aba, setAba] = useState('vendas')
+  const [aba, setAba] = useState('lucro')
 
   // Série mês a mês (só meses com algum dado).
   const serie = useMemo(() => {
     const porMes = new Map()
-    const linha = m => { if (!porMes.has(m)) porMes.set(m, { mes: m, receita: 0, investido: 0, vendas: 0 }); return porMes.get(m) }
+    const linha = m => { if (!porMes.has(m)) porMes.set(m, { mes: m, receita: 0, investido: 0, vendas: 0, bruto: 0, liquido: oferta ? null : 0 }); return porMes.get(m) }
     if (oferta) {
       for (const o of ofertasPlanilha) if (semAcento(o.offer_name) === semAcento(oferta)) {
-        const l = linha(o.month_number); l.receita += n(o.receita_total); l.investido += n(o.investido); l.vendas += n(o.vendas)
+        const l = linha(o.month_number); l.receita += n(o.receita_total); l.investido += n(o.investido); l.vendas += n(o.vendas); l.bruto += n(o.lucro_bruto)
       }
     } else {
-      for (const m of meses) { const l = linha(m.month_number); l.receita += n(m.receita_total); l.investido += n(m.investido_ads) }
+      for (const m of meses) { const l = linha(m.month_number); l.receita += n(m.receita_total); l.investido += n(m.investido_ads); l.bruto += n(m.lucro_bruto); l.liquido += n(m.lucro_liquido) }
       for (const o of ofertasPlanilha) linha(o.month_number).vendas += n(o.vendas)
     }
-    return [...porMes.values()].filter(l => l.receita || l.investido || l.vendas).sort((a, b) => a.mes - b.mes)
-      .map(l => ({ ...l, roas: div(l.receita, l.investido), cpa: div(l.investido, l.vendas), rotulo: MES[(l.mes - 1) % 12] || String(l.mes) }))
+    return [...porMes.values()].filter(l => l.receita || l.investido || l.vendas || l.bruto || l.liquido).sort((a, b) => a.mes - b.mes)
+      .map(l => ({ ...l, lucro: l.liquido ?? l.bruto, roas: div(l.receita, l.investido), cpa: div(l.investido, l.vendas), rotulo: MES[(l.mes - 1) % 12] || String(l.mes) }))
   }, [meses, ofertasPlanilha, oferta])
 
   const [mesSel, setMesSel] = useState('')
   const mes = mesSel === '' ? serie.at(-1)?.mes ?? null : mesSel === 'ano' ? null : Number(mesSel)
   const atual = mes == null
-    ? serie.reduce((t, l) => ({ receita: t.receita + l.receita, investido: t.investido + l.investido, vendas: t.vendas + l.vendas }), { receita: 0, investido: 0, vendas: 0 })
-    : serie.find(l => l.mes === mes) || { receita: 0, investido: 0, vendas: 0 }
+    ? serie.reduce((t, l) => ({ receita: t.receita + l.receita, investido: t.investido + l.investido, vendas: t.vendas + l.vendas, bruto: t.bruto + l.bruto, lucro: t.lucro + l.lucro }), { receita: 0, investido: 0, vendas: 0, bruto: 0, lucro: 0 })
+    : serie.find(l => l.mes === mes) || { receita: 0, investido: 0, vendas: 0, bruto: 0, lucro: 0 }
   const roas = div(atual.receita, atual.investido), cpa = div(atual.investido, atual.vendas)
   const idx = mes == null ? -1 : serie.findIndex(l => l.mes === mes)
   const rotulos = serie.map(l => l.rotulo)
@@ -97,7 +98,13 @@ export default function PainelVendas({ meses, ofertasPlanilha, pontos = [] }) {
   const nomeMes = mes == null ? 'ano todo' : (meses.find(m => m.month_number === mes)?.month_name || rotulos[idx] || '')
   const abaAtual = ABAS.find(a => a.id === aba)
 
+  // Lucro no topo: líquido para todas as ofertas (como na aba Dados); por
+  // oferta a planilha só tem o bruto.
+  const lucroCartao = oferta
+    ? { rot: 'Lucro bruto', val: brl(atual.bruto), sub: 'a planilha não tem lucro líquido por oferta', num: atual.bruto }
+    : { rot: 'Lucro líquido', val: brl(atual.lucro), sub: `lucro bruto ${brl(atual.bruto)}`, num: atual.lucro }
   const cartoes = [
+    { ...lucroCartao, lucro: true, serie: serie.map(l => l.lucro), fmt: brl },
     { rot: 'Faturamento e vendas', val: brl(atual.receita), sub: `${atual.vendas} ${atual.vendas === 1 ? 'venda' : 'vendas'}`, serie: serie.map(l => l.receita), fmt: brl },
     { rot: 'Investimento', val: brl(atual.investido), sub: 'gasto em anúncios', serie: serie.map(l => l.investido), fmt: brl },
     { rot: 'ROAS', val: roasTxt(roas), sub: 'faturamento ÷ investimento', serie: serie.map(l => l.roas), fmt: roasTxt },
@@ -127,9 +134,9 @@ export default function PainelVendas({ meses, ofertasPlanilha, pontos = [] }) {
       <div className={s.vendasCorpo}>
         <div className={s.vendasCartoes}>
           {cartoes.map(c => (
-            <div key={c.rot} className={s.vCartao}>
+            <div key={c.rot} className={`${s.vCartao} ${c.lucro ? s.vCartaoLucro : ''}`}>
               <span className={s.vRot}>{c.rot}</span>
-              <span className={s.vVal}>{c.val}</span>
+              <span className={`${s.vVal} ${c.lucro ? (c.num < 0 ? s.vNeg : s.vPos) : ''}`}>{c.val}</span>
               <span className={s.vSub}>{c.sub}</span>
               <Area valores={c.serie} rotulos={rotulos} destaque={idx} formato={c.fmt} />
             </div>
@@ -145,7 +152,7 @@ export default function PainelVendas({ meses, ofertasPlanilha, pontos = [] }) {
           <div className={s.vGrafico}>
             <div className={s.vGraficoTopo}>
               <div>
-                <span className={s.vRot}>Vendas por mês</span>
+                <span className={s.vRot}>Resultado por mês</span>
                 <span className={s.vSub}>{oferta || 'todas as ofertas'} · cada ponto é um mês da planilha</span>
               </div>
               <div className={s.vAbas} role="tablist">

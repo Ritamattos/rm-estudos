@@ -186,3 +186,8 @@
   .globo { position: static; height: 340px; }
   .vendasLegenda, .vGrafico { position: static; width: 100%; }
 }
+/* Lucro em destaque no topo da tela Vendas */
+.vCartaoLucro { border-color: rgba(74,222,128,0.45); box-shadow: 0 0 0 1px rgba(74,222,128,0.18) inset, 0 0 24px rgba(74,222,128,0.08); }
+.vCartaoLucro .vVal { font-size: 26px; }
+.vPos { color: #4ade80; }
+.vNeg { color: #f87171; }

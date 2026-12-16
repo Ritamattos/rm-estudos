@@ -8,7 +8,9 @@ import { AGENTES } from '../../lib/fabrica'
 import s from './Fabrica.module.css'
 
 const TAU = Math.PI * 2
-const VEL_FORA = 0.022, VEL_DENTRO = 0.034 // rad/s (uma volta em ~3–5 min)
+// Sempre em movimento (também com "reduzir movimento" ligado no sistema:
+// é o que a Rita quer ver). Uma volta em ~2 min por fora, ~1,5 min por dentro.
+const VEL_FORA = 0.05, VEL_DENTRO = 0.07 // rad/s
 
 // "#rrggbb" → "r,g,b"
 const rgb = hex => { const n = parseInt(hex.slice(1), 16); return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}` }
@@ -62,7 +64,6 @@ export default function Orbita({ fila, selecionado, onSelecionar }) {
   useEffect(() => {
     const cv = canvasRef.current
     const ctx = cv.getContext('2d')
-    const calmo = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     let w = 0, h = 0, dpr = 1, raf = 0, inicio = performance.now()
     const estrelas = Array.from({ length: 110 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 0.9 + 0.2, f: Math.random() * TAU, v: 0.6 + Math.random() * 1.6 }))
     const agentes = AGENTES.map((a, i) => ({ ...a, c: rgb(a.cor), anel: i % 2 === 0 ? 'fora' : 'dentro', base: -Math.PI / 2 + (i / AGENTES.length) * TAU, fase: i * 0.37 }))
@@ -79,7 +80,7 @@ export default function Orbita({ fila, selecionado, onSelecionar }) {
     const ro = new ResizeObserver(medir); ro.observe(cv)
 
     function quadro(agora) {
-      const t = calmo ? 0 : (agora - inicio) / 1000
+      const t = (agora - inicio) / 1000
       const { fila: f, selecionado: sel } = estado.current
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const cx = w / 2, cy = h / 2, m = Math.min(w, h * 1.6)

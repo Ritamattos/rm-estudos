@@ -8,7 +8,7 @@
 import { useEffect, useRef } from 'react'
 
 const TAU = Math.PI * 2, RAD = Math.PI / 180
-const VEL = 2.2   // graus por segundo
+const VEL = 3     // graus por segundo; gira sempre, também com "reduzir movimento" ligado
 const LON_INICIO = -52, LAT_CENTRO = 8 // começa com as Américas/Brasil de frente
 
 export default function Globo({ pontos = [], className }) {
@@ -19,7 +19,6 @@ export default function Globo({ pontos = [], className }) {
   useEffect(() => {
     const cv = ref.current
     const ctx = cv.getContext('2d')
-    const calmo = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     let w = 0, h = 0, dpr = 1, raf = 0, terra = null, vivo = true, ultimo = 0
     const inicio = performance.now()
     import('../../lib/terra-pontos.json').then(m => { if (vivo) terra = m.default || m })
@@ -41,7 +40,7 @@ export default function Globo({ pontos = [], className }) {
       raf = requestAnimationFrame(quadro)
       if (agora - ultimo < 33) return // ~30 fps basta e poupa o computador
       ultimo = agora
-      const t = calmo ? 0 : (agora - inicio) / 1000
+      const t = (agora - inicio) / 1000
       const l0 = (LON_INICIO + t * VEL) * RAD
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)

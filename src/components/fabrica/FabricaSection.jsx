@@ -13,6 +13,7 @@ import {
 import { AvisoMigracao } from '../esteira/shared'
 import sql035 from '../../../supabase/migrations/035_fabrica.sql?raw'
 import Orbita from './Orbita'
+import PainelVendas from './PainelVendas'
 import s from './Fabrica.module.css'
 
 const TIPOS = [
@@ -140,6 +141,8 @@ export default function FabricaSection({ user }) {
   const [agente, setAgente] = useState(null)
   const [aberta, setAberta] = useState(null)
   const [atualizando, setAtualizando] = useState(false)
+  const [tela, setTela] = useState(() => { try { return sessionStorage.getItem('rm-fabrica-tela') || 'agentes' } catch { return 'agentes' } })
+  function trocarTela(t) { setTela(t); try { sessionStorage.setItem('rm-fabrica-tela', t) } catch { /* storage unavailable */ } }
 
   const numeros = useMemo(() => {
     const m = new Map()
@@ -184,17 +187,26 @@ export default function FabricaSection({ user }) {
           <span className={s.subtitle}>Os agentes trabalham no Claude Code, uma etapa por vez, só quando você manda.</span>
         </div>
         <div className={s.controls}>
-          <div className={s.toggle} role="group" aria-label="Tipo de oferta">
+          <div className={s.toggle} role="group" aria-label="Tela">
+            <button type="button" className={tela === 'agentes' ? s.toggleOn : ''} onClick={() => trocarTela('agentes')}>Agentes</button>
+            <button type="button" className={tela === 'vendas' ? s.toggleOn : ''} onClick={() => trocarTela('vendas')}>Vendas</button>
+          </div>
+          {tela === 'agentes' && <div className={s.toggle} role="group" aria-label="Tipo de oferta">
             {TIPOS.map(t => (
               <button key={t.id} type="button" className={tipo === t.id ? s.toggleOn : ''} onClick={() => setTipo(t.id)}>{t.label}</button>
             ))}
-          </div>
+          </div>}
           <button type="button" className={s.syncBtn} onClick={atualizar} disabled={atualizando}>
             <RefreshCw size={14} className={atualizando ? s.spin : ''} /> Atualizar
           </button>
         </div>
       </div>
 
+      {tela === 'vendas' ? (
+        <div className={s.content}>
+          <PainelVendas meses={store.meses} ofertasPlanilha={store.planilha} />
+        </div>
+      ) : (
       <div className={s.content}>
         {store.semTabela && <AvisoMigracao numero="035" sql={sql035} texto="Sem ela a aba Fábrica não recebe as ofertas da Fábrica de Ofertas." />}
         {store.erro && <div className={s.erro}>{store.erro}</div>}
@@ -249,6 +261,7 @@ export default function FabricaSection({ user }) {
           </div>
         )}
       </div>
+      )}
     </div>
   )
 }

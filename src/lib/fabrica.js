@@ -40,14 +40,14 @@ export function proximoComando(o) {
 // Agentes da Fábrica (os arquivos em .claude/agents/). O espião é o
 // Minerador do RM, que roda fora do Claude.
 export const AGENTES = [
-  { id: 'minerador',       nome: 'Espião',          papel: 'Minerador da Biblioteca de Anúncios (RM)', cor: 'var(--tc-blue)' },
-  { id: 'analista-oferta', nome: 'Analista',        papel: 'Nota 0–100: vale modelar?',                 cor: 'var(--tc-yellow)' },
-  { id: 'estrategista',    nome: 'Estrategista',    papel: 'Promessa, bônus, preço, bumps',             cor: 'var(--tc-orange)' },
-  { id: 'copywriter',      nome: 'Copy',            papel: 'Página aberta ou roteiro de VSL',           cor: 'var(--tc-pink)' },
-  { id: 'dev-pagina',      nome: 'Dev de página',   papel: 'HTML pronto para Vercel',                   cor: 'var(--tc-purple)' },
-  { id: 'criativos',       nome: 'Criativos',       papel: 'Copy dos anúncios',                         cor: 'var(--tc-red)' },
-  { id: 'editor-video',    nome: 'Editor de vídeo', papel: 'Edita com o seu material',                  cor: 'var(--tc-green)' },
-  { id: 'analista-testes', nome: 'Analista de testes', papel: 'Pausar, manter, validar',               cor: 'var(--tc-gray)' },
+  { id: 'minerador',       nome: 'Espião',          papel: 'Minerador da Biblioteca de Anúncios (RM)', cor: '#22d3ee' },
+  { id: 'analista-oferta', nome: 'Analista',        papel: 'Nota 0–100: vale modelar?',                 cor: '#eab308' },
+  { id: 'estrategista',    nome: 'Estrategista',    papel: 'Promessa, bônus, preço, bumps',             cor: '#f59e0b' },
+  { id: 'copywriter',      nome: 'Copy',            papel: 'Página aberta ou roteiro de VSL',           cor: '#f472b6' },
+  { id: 'dev-pagina',      nome: 'Dev de página',   papel: 'HTML pronto para Vercel',                   cor: '#a78bfa' },
+  { id: 'criativos',       nome: 'Criativos',       papel: 'Copy dos anúncios',                         cor: '#fb7185' },
+  { id: 'editor-video',    nome: 'Editor de vídeo', papel: 'Edita com o seu material',                  cor: '#2dd4bf' },
+  { id: 'analista-testes', nome: 'Analista de testes', papel: 'Pausar, manter, validar',               cor: '#e2e8f0' },
 ]
 
 // Quantas ofertas esperam cada agente (= esperando o seu OK).

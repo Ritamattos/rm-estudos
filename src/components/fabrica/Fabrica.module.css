@@ -36,12 +36,11 @@
 .iconBtn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius); color: var(--text3); }
 .iconBtn:hover { background: var(--bg3); color: var(--text); }
 
-/* ── Topo: órbita + KPIs ─────────────────────────────────────────────── */
-.topo { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 14px; }
-@media (max-width: 900px) { .topo { grid-template-columns: 1fr; } }
-.card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
-.resumo { display: grid; grid-template-columns: 1fr; gap: 10px; }
-@media (max-width: 900px) { .resumo { grid-template-columns: repeat(2, 1fr); } }
+/* ── Topo: órbita (largura toda) + KPIs ─────────────────────────────── */
+.topo { display: flex; flex-direction: column; gap: 12px; }
+.card { background: #010208; border: 1px solid rgba(96,165,250,0.12); border-radius: var(--radius-lg); overflow: hidden; }
+.resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+@media (max-width: 700px) { .resumo { grid-template-columns: repeat(2, 1fr); } }
 .kpi {
   display: flex; flex-direction: column; justify-content: center; gap: 6px;
   padding: 14px 16px; background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-lg);
@@ -49,45 +48,26 @@
 .kpiLabel { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text3); font-weight: 600; }
 .kpiValor { font-family: var(--font-display); font-size: 24px; font-weight: 700; color: var(--text); }
 
-/* ── Órbita ──────────────────────────────────────────────────────────── */
-.orbitaWrap {
-  position: relative;
-  background: radial-gradient(ellipse at center, rgba(var(--accent-rgb), 0.10), transparent 65%), var(--bg2);
-}
-.orbita { display: block; width: 100%; height: auto; max-height: 380px; }
-.orbitaAnel { fill: none; stroke: var(--border2); stroke-width: 1; }
-.linha { stroke: var(--border); stroke-width: 1; }
-.linhaAtiva { stroke-width: 1.6; stroke-dasharray: 4 6; animation: fluxo 1.2s linear infinite; opacity: 0.85; }
-@keyframes fluxo { to { stroke-dashoffset: -20; } }
-.globo { fill: var(--bg4); stroke: rgba(var(--accent-rgb), 0.6); stroke-width: 1.2; }
-.globoPontos { animation: girar 30s linear infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes girar { to { transform: rotate(360deg); } }
-.rotuloCentro { fill: var(--text3); font-size: 9.5px; letter-spacing: 0.18em; text-anchor: middle; font-weight: 600; }
-
-.no { cursor: pointer; outline: none; }
-.noCirculo { fill: var(--bg3); stroke: var(--border2); stroke-width: 1.2; transition: all 0.2s; }
-.noMiolo { fill: var(--text3); transition: all 0.2s; }
-.rotulo { fill: var(--text3); font-size: 11px; text-anchor: middle; font-weight: 500; }
-.noAtivo .noCirculo { stroke: var(--cor); fill: color-mix(in srgb, var(--cor) 18%, var(--bg3)); }
-.noAtivo .noMiolo { fill: var(--cor); }
-.noAtivo .rotulo { fill: var(--text); font-weight: 600; }
-.no:hover .noCirculo, .no:focus-visible .noCirculo { stroke: var(--accent-light); }
-.noSel .noCirculo { stroke: var(--accent-light); stroke-width: 2.4; }
-.noSel .rotulo { fill: var(--accent-light); }
-.pulso { fill: none; stroke: var(--cor); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: pulso 2s ease-out infinite; }
-@keyframes pulso { 0% { opacity: 0.7; transform: scale(0.65); } 100% { opacity: 0; transform: scale(1.35); } }
-.badgeCirc { fill: var(--accent); }
-.badgeTxt { fill: white; font-size: 10px; font-weight: 700; text-anchor: middle; }
-@media (prefers-reduced-motion: reduce) { .pulso, .linhaAtiva, .globoPontos { animation: none; } }
-
-.orbitaLegenda { display: flex; justify-content: center; padding: 0 12px 14px; margin-top: -6px; }
+/* ── Órbita (canvas; sempre no "espaço" escuro, em qualquer tema) ────── */
+.orbitaWrap { position: relative; background: #010208; }
+.orbita { display: block; width: 100%; height: clamp(320px, 52vh, 560px); }
+.orbitaLegenda { position: absolute; left: 14px; top: 14px; display: flex; pointer-events: none; }
 .pill, .pillApagada {
   display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px;
-  font-size: 11.5px; font-weight: 600; background: var(--bg4); border: 1px solid var(--border2);
+  font-size: 11.5px; font-weight: 600; background: rgba(15,23,42,0.75); border: 1px solid rgba(148,163,184,0.2);
+  backdrop-filter: blur(6px);
 }
-.pill { color: var(--text); }
-.pillApagada { color: var(--text3); font-weight: 500; }
-.ponto { width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 8px var(--success); }
+.pill { color: #e2e8f0; }
+.pillApagada { color: #94a3b8; font-weight: 500; }
+.ponto { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+.agentesLista { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 10px 12px 14px; border-top: 1px solid rgba(148,163,184,0.08); }
+.agenteChip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: 11.5px; color: #94a3b8; background: rgba(15,23,42,0.6); border: 1px solid rgba(148,163,184,0.15);
+}
+.agenteChip:hover { color: #e2e8f0; border-color: var(--cor); }
+.agenteChipOn { color: #f8fafc; border-color: var(--cor); box-shadow: 0 0 0 1px var(--cor) inset; }
+.agenteBola { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); box-shadow: 0 0 8px var(--cor); }
 
 .filtroAgente { font-size: 12.5px; color: var(--text2); padding: 10px 14px; border-radius: var(--radius); background: var(--accent-dim); }
 
@@ -158,3 +138,51 @@
 .cmdIcone { flex-shrink: 0; opacity: 0.6; }
 
 .vazio { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 16px; text-align: center; color: var(--text2); font-size: 13px; background: var(--bg2); border: 1px dashed var(--border2); border-radius: var(--radius-lg); }
+
+/* ── Tela Vendas (sempre preta, como uma tela de operação) ──────────── */
+.vendas {
+  background: #000; border: 1px solid rgba(255,255,255,0.06); border-radius: var(--radius-lg);
+  color: #e5e7eb; display: flex; flex-direction: column; overflow: hidden;
+}
+.vendasTopo { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 14px 18px 6px; }
+.vendasMicro { display: block; font-size: 9.5px; letter-spacing: 0.14em; color: #6b7280; font-weight: 600; }
+.vendasTitulo { font-family: var(--font-display); font-size: 17px; font-weight: 600; color: #f3f4f6; margin-top: 2px; }
+.vendasFiltros { display: flex; gap: 6px; flex-wrap: wrap; }
+.vendasSelect {
+  width: auto; background: #0b0b0e; border: 1px solid rgba(255,255,255,0.09); border-radius: 8px;
+  padding: 6px 10px; font-size: 12px; color: #d1d5db;
+}
+.vendasCorpo { display: grid; grid-template-columns: minmax(220px, 290px) minmax(0, 1fr); gap: 14px; padding: 8px 18px 10px; }
+@media (max-width: 860px) { .vendasCorpo { grid-template-columns: 1fr; } }
+.vendasCartoes { display: flex; flex-direction: column; gap: 10px; }
+.vCartao {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 8px;
+  background: #07080b; border: 1px solid rgba(255,255,255,0.06); border-radius: 10px;
+}
+.vRot { font-size: 11.5px; color: #9ca3af; font-weight: 500; }
+.vVal { font-family: var(--font-display); font-size: 22px; font-weight: 600; color: #f9fafb; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.vSub { font-size: 11px; color: #6b7280; display: block; }
+.spark { width: 100%; height: 46px; margin-top: 6px; overflow: visible; }
+.areaGrande { width: 100%; height: 150px; overflow: visible; }
+.linhaOuro { filter: drop-shadow(0 0 5px rgba(245,165,36,0.75)); }
+.eixoTxt { fill: #6b7280; font-size: 9px; }
+
+.vendasMapa { position: relative; min-height: 600px; overflow: hidden; }
+.globo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.vendasLegenda { position: absolute; left: 4px; right: 0; bottom: 214px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 10.5px; color: #6b7280; padding: 2px 4px 8px; }
+.legPonto { width: 7px; height: 7px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 8px #f59e0b; }
+.vGrafico {
+  position: absolute; right: 0; bottom: 0; width: min(100%, 540px); padding: 12px 14px 8px;
+  background: rgba(7,8,11,0.92); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;
+}
+.vGraficoTopo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.vAbas { display: flex; gap: 2px; background: #0d0e12; border: 1px solid rgba(255,255,255,0.07); border-radius: 7px; padding: 2px; }
+.vAbas button { padding: 3px 9px; font-size: 11px; color: #9ca3af; border-radius: 5px; }
+.vAbas button:hover { color: #f3f4f6; }
+.vAbas .vAbaOn, .vAbaOn { background: #1f2026; color: #f9fafb; }
+.vendasRodape { font-size: 10px; color: #4b5563; padding: 4px 18px 12px; }
+@media (max-width: 860px) {
+  .vendasMapa { min-height: 0; display: flex; flex-direction: column; }
+  .globo { position: static; height: 340px; }
+  .vendasLegenda, .vGrafico { position: static; width: 100%; }
+}

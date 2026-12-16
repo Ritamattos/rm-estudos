@@ -145,10 +145,6 @@ export default function PainelVendas({ meses, ofertasPlanilha, pontos = [] }) {
 
         <div className={s.vendasMapa}>
           <Globo pontos={pontos} className={s.globo} />
-          <p className={s.vendasLegenda}>
-            <span className={s.legPonto} /> venda no período · local do comprador
-            {pontos.length === 0 && <> — as vendas pelo WhatsApp não têm local; os pontos aparecem quando a Hotmart mandar a cidade</>}
-          </p>
           <div className={s.vGrafico}>
             <div className={s.vGraficoTopo}>
               <div>

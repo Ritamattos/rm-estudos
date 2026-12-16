@@ -2,7 +2,7 @@
 // um globo pontilhado girando; os agentes giram devagar em duas órbitas, cada
 // um como uma esfera pontilhada com brilho da sua cor. Agente com ofertas
 // esperando o seu OK acende, ganha a linha curva até o centro com um
-// "cometa" de luz indo e vindo, e mostra a fila num selo.
+// brilho que sai dele e chega ao orquestrador, e mostra a fila num selo.
 import { useEffect, useRef } from 'react'
 import { AGENTES } from '../../lib/fabrica'
 import s from './Fabrica.module.css'
@@ -121,15 +121,16 @@ export default function Orbita({ fila, selecionado, onSelecionar }) {
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1
         const c = { x: (a.x + b.x) / 2 - (dy / d) * d * 0.22, y: (a.y + b.y) / 2 + (dx / d) * d * 0.22 }
         const ini = naCurva(a, c, b, R / d)
-        ctx.strokeStyle = 'rgba(226,232,240,0.38)'; ctx.lineWidth = 1.1
+        ctx.strokeStyle = `rgba(${n.c},0.55)`; ctx.lineWidth = 1.3
         ctx.beginPath(); ctx.moveTo(ini.x, ini.y); ctx.quadraticCurveTo(c.x, c.y, b.x, b.y); ctx.stroke()
-        // vai e volta: 0→1→0 suavizado
-        const ciclo = (t * 0.32 + n.fase) % 1
-        const p = 0.5 - 0.5 * Math.cos(ciclo * TAU)
-        for (let k = 6; k >= 0; k--) {
-          const q = Math.min(1, Math.max(0, p - (Math.sin(ciclo * TAU) > 0 ? 1 : -1) * k * 0.012))
+        // O brilho sai do agente e chega ao orquestrador (levando a informação),
+        // com um rastro atrás; depois recomeça.
+        const ciclo = (t * 0.45 + n.fase) % 1
+        const p = 1 - (ciclo < 0.5 ? 2 * ciclo * ciclo : 1 - Math.pow(-2 * ciclo + 2, 2) / 2)
+        for (let k = 8; k >= 0; k--) {
+          const q = Math.min(1, Math.max(0, p + k * 0.014))
           const pt = naCurva(a, c, b, R / d + (1 - R / d - r / d) * q)
-          brilho(ctx, pt.x, pt.y, k === 0 ? 9 : 5 - k * 0.5, n.c, k === 0 ? 0.9 : 0.25 - k * 0.03)
+          brilho(ctx, pt.x, pt.y, k === 0 ? 10 : 6 - k * 0.5, n.c, k === 0 ? 0.95 : 0.3 - k * 0.03)
           if (k === 0) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(pt.x, pt.y, 1.7, 0, TAU); ctx.fill() }
         }
       }

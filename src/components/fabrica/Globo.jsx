@@ -44,8 +44,8 @@ export default function Globo({ pontos = [], className }) {
       const l0 = (LON_INICIO + t * VEL) * RAD
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
-      // Grande e encostado à direita (levemente cortado), como na tela de operação.
-      const R = Math.min(w * 0.5, h * 0.52), cx = w > 600 ? w - R * 0.92 : w / 2, cy = h * 0.47
+      // Inteiro, à direita e acima do gráfico, como na tela de operação do vídeo.
+      const R = Math.min(w * 0.3, h * 0.36), cx = w > 600 ? w - R * 1.35 : w / 2, cy = h * 0.42
 
       // Atmosfera
       const atm = ctx.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.18)

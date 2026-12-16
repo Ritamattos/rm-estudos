@@ -6,11 +6,18 @@
 //   --visivel        mostra a janela do Chrome
 //   --novo           ignora o progresso salvo e começa do zero
 //   --nicho "Saúde e emagrecimento"   nicho das ofertas (o mesmo nome da Esteira)
+//   --so-coletar     não analisa as páginas de vendas
+//   --so-analisar    não coleta: só agrupa e analisa o que já está salvo
+//   --reanalisar     analisa de novo páginas já analisadas
+//   --baixar         só baixa os criativos das ofertas enviadas à Esteira
 import { writeFileSync, readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { abrirChrome, pausa } from './chrome.js'
 import { buscar } from './biblioteca.js'
 import { conectar, salvarAnuncios, marcarSumidos, iniciarColeta, terminarColeta } from './db.js'
+import { agruparOfertas } from './ofertas.js'
+import { analisarPendentes } from './pagina.js'
+import { baixarCriativos } from './baixar.js'
 import { RAIZ, lerEnv, lerJson, lerArgs, lista, hojeSP } from './util.js'
 
 const args = lerArgs(process.argv.slice(2))
@@ -21,7 +28,9 @@ const limite = Number(args.limite) || cfg.limitePorBusca
 const seco = !!args.seco
 const log = (...m) => console.log(...m)
 
-if (!palavras.length || !paises.length) {
+const soBaixar = !!args.baixar
+const soAnalisar = !!args['so-analisar'] || soBaixar
+if (!soAnalisar && (!palavras.length || !paises.length)) {
   log('Uso: npm run minerar -- --palavras "chá emagrecedor,renda extra" --paises "BR,MX,ES,US,PT" [--limite 200] [--seco] [--visivel]')
   process.exit(1)
 }
@@ -39,8 +48,8 @@ if (!args.novo && existsSync(ARQ_PROGRESSO)) {
 const salvarProgresso = () => writeFileSync(ARQ_PROGRESSO, JSON.stringify(progresso, null, 1))
 
 const buscas = palavras.flatMap(palavra => paises.map(pais => ({ palavra, pais, chave: `${palavra}|${pais}` })))
-const pendentes = buscas.filter(b => !progresso.feitos.includes(b.chave))
-if (pendentes.length < buscas.length) log(`Retomando: ${buscas.length - pendentes.length} de ${buscas.length} buscas já feitas.`)
+const pendentes = soAnalisar ? [] : buscas.filter(b => !progresso.feitos.includes(b.chave))
+if (!soAnalisar && pendentes.length < buscas.length) log(`Retomando: ${buscas.length - pendentes.length} de ${buscas.length} buscas já feitas.`)
 
 const db = seco ? null : await conectar(lerEnv())
 if (db) log('Conectado ao Supabase.')
@@ -89,6 +98,14 @@ try {
     salvarProgresso()
     if (i < pendentes.length - 1) await pausa(cfg.pausaEntreBuscasSeg[0] * 1000, cfg.pausaEntreBuscasSeg[1] * 1000)
   }
+  if (db) {
+    log('')
+    if (!soBaixar) await agruparOfertas(db, cfg, { nicho: args.nicho || '', palavras, log })
+    if (!args['so-coletar'] && !soBaixar) {
+      await analisarPendentes(chrome, db, { cfg, players: lerJson('players.json'), checkouts: lerJson('checkouts.json'), reanalisar: !!args.reanalisar, log })
+    }
+    await baixarCriativos(chrome, db, { log })
+  }
 } catch (e) {
   falhou = true
   log(`\nParou por erro: ${e.message || e}`)
@@ -106,6 +123,6 @@ if (seco && saidaSeca.length) {
 }
 if (!falhou) {
   rmSync(ARQ_PROGRESSO, { force: true })
-  log('\nColeta concluída. (A análise das páginas de vendas entra na próxima etapa.)')
+  log('\nPronto. Veja as ofertas na aba Minerador do RM.')
 }
 process.exit(falhou ? 1 : 0)

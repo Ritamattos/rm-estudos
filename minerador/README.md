@@ -44,3 +44,19 @@ Ele vai devagar de propósito: pausa de 3 a 8 s entre as rolagens e de 20 a
 - `src/biblioteca.js`: busca e leitura dos anúncios.
 - `src/chrome.js`: controle do Chrome.
 - `src/db.js`: gravação no Supabase.
+
+## Análise das páginas e criativos
+
+Depois de coletar, o mesmo comando agrupa os anúncios por página de destino (1 oferta),
+abre cada página de vendas e detecta VSL, player, checkout e preço, salvando o HTML e o
+print no Storage. Os resultados aparecem na aba **Minerador** do RM.
+
+Opções extras:
+
+- `--so-coletar`: só coleta, sem analisar as páginas
+- `--so-analisar`: não coleta; só agrupa e analisa o que já está salvo
+- `--reanalisar`: analisa de novo as páginas já analisadas
+- `--baixar`: só baixa os criativos (vídeo ou imagem) das ofertas enviadas à Esteira
+
+Os criativos das ofertas enviadas à Esteira também são baixados no fim de qualquer rodada.
+Nada é comprado: o botão de compra só é seguido para ler o link do checkout.

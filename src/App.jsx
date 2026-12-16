@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { BookOpen, Briefcase, Library, Clapperboard, ClipboardList, BarChart3, Building2, User, Menu, Download, HeartPulse, Wrench, Radar } from 'lucide-react'
+import { BookOpen, Briefcase, Library, Clapperboard, ClipboardList, BarChart3, Building2, User, Menu, Download, HeartPulse, Wrench, Radar, Factory } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { useStore } from './hooks/useStore'
 import { useInstallPrompt } from './hooks/useInstallPrompt'
@@ -16,6 +16,7 @@ import RotinaSection from './components/RotinaSection'
 import DadosWorkspace from './components/DadosWorkspace'
 import FerramentasSection from './components/ferramentas/FerramentasSection'
 import EsteiraSection from './components/esteira/EsteiraSection'
+import FabricaSection from './components/fabrica/FabricaSection'
 import ProfileSwitcher from './components/ProfileSwitcher'
 import { ThemeContext } from './components/ThemeSettings'
 import { readIsDark, readAccent, applyTheme } from './lib/theme'
@@ -28,6 +29,7 @@ const WORKSPACES = [
   { id: 'atividades',  label: 'Atividades',  icon: <ClipboardList size={15} />, profile: 'empresa' },
   { id: 'marketing',   label: 'Marketing',   icon: <Briefcase size={15} />,     profile: 'empresa' },
   { id: 'esteira',     label: 'Esteira',     icon: <Radar size={15} />,         profile: 'empresa' },
+  { id: 'fabrica',     label: 'Fábrica',     icon: <Factory size={15} />,       profile: 'empresa' },
   { id: 'ferramentas', label: 'Ferramentas', icon: <Wrench size={15} />,        profile: 'empresa' },
   { id: 'pessoal',     label: 'Pessoal',     icon: <BookOpen size={15} />,      profile: 'pessoal' },
   { id: 'biblioteca',  label: 'Biblioteca',  icon: <Library size={15} />,       profile: 'pessoal' },
@@ -198,7 +200,7 @@ export default function App() {
   }
 
   const cats = store.categories.filter(c => c.workspace === workspace)
-  const isSpecialSection = workspace === 'biblioteca' || workspace === 'tela' || workspace === 'atividades' || workspace === 'dados' || workspace === 'rotina' || workspace === 'ferramentas' || workspace === 'esteira'
+  const isSpecialSection = workspace === 'biblioteca' || workspace === 'tela' || workspace === 'atividades' || workspace === 'dados' || workspace === 'rotina' || workspace === 'ferramentas' || workspace === 'esteira' || workspace === 'fabrica'
 
   // No more "show everything" view: always resolve to a real category so
   // the workspace never lands in an unfiltered state. Falls back to null
@@ -316,6 +318,8 @@ export default function App() {
           <RotinaSection user={user} navOpen={navOpen} onCloseNav={closeNav} />
         ) : workspace === 'esteira' ? (
           <EsteiraSection user={user} navOpen={navOpen} onCloseNav={closeNav} />
+        ) : workspace === 'fabrica' ? (
+          <FabricaSection user={user} />
         ) : workspace === 'ferramentas' ? (
           <FerramentasSection navOpen={navOpen} onCloseNav={closeNav} />
         ) : workspace === 'atividades' ? (
